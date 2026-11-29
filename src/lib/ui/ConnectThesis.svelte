@@ -33,6 +33,7 @@
   class="sr-only"
   onchange={onPick}
   tabindex="-1"
+  aria-label="Vybrat dokument Wordu (.docx)"
 />
 <button class="btn" class:ghost onclick={() => input.click()} disabled={busy}>
   {busy ? 'Čtu dokument…' : label}

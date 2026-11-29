@@ -9,7 +9,8 @@
   import { addAiLog, aiLogs, deleteAiLog } from '../lib/ai/store';
   import { clock } from '../lib/settings.svelte';
   import { durationText } from '../lib/session/timer';
-  import type { AiLog, AiTag, AiTool } from '../lib/types';
+  import { dayKey } from '../lib/time';
+  import type { AiLog, AiTag, AiTool, Session } from '../lib/types';
 
   type Period = 'den' | 'tyden' | 'vse';
   let period = $state<Period>('tyden');
@@ -44,8 +45,11 @@
   // Úrovně MPR a Vlastní stopa (podíl času bez záznamu úrovně 3)
   const levels = $derived([1, 2, 3].map((lv) => logs.filter((l) => l.level === lv).length));
   const l3Sessions = $derived(new Set(logs.filter((l) => l.level === 3 && l.sessionId !== undefined).map((l) => l.sessionId)));
+  // Záznam úrovně 3 bez sezení (zapsaný ze stránky AI) se počítá ke všem sezením toho dne
+  const l3Days = $derived(new Set(logs.filter((l) => l.level === 3 && l.sessionId === undefined).map((l) => dayKey(new Date(l.at)))));
+  const isL3 = (s: Session) => l3Sessions.has(s.id) || l3Days.has(dayKey(new Date(s.endedAt ?? s.startedAt)));
   const totalMin = $derived(sessions.reduce((a, s) => a + s.focusMinutes, 0));
-  const ownMin = $derived(sessions.filter((s) => !l3Sessions.has(s.id)).reduce((a, s) => a + s.focusMinutes, 0));
+  const ownMin = $derived(sessions.filter((s) => !isL3(s)).reduce((a, s) => a + s.focusMinutes, 0));
   const ownPct = $derived(totalMin ? Math.round((ownMin / totalMin) * 100) : 100);
 
   // K záznamu z této stránky se připojí poslední dnešní sezení (pokud je)
@@ -68,7 +72,10 @@
   let xMsg = $state('');
   async function saveExact(e: SubmitEvent) {
     e.preventDefault();
-    if (!xIn && !xOut) return;
+    if (!xIn && !xOut) {
+      xMsg = 'Zadej aspoň vstupní nebo výstupní tokeny.';
+      return;
+    }
     try {
       await addAiLog({
         tool: xTool,
@@ -133,7 +140,7 @@
     <div class="hero">{ownPct} %</div>
     <div class="meter" aria-hidden="true"><i style:width="{ownPct}%"></i></div>
     <p class="small muted">
-      Podíl odpracovaného času bez záznamu úrovně 3 ({durationText(ownMin)} z {durationText(totalMin)}). Není to hodnocení, jen přehled pro deklaraci AI.
+      Podíl odpracovaného času bez záznamu úrovně 3 ({durationText(ownMin)} z {durationText(totalMin)}). Záznam bez sezení se počítá k celému dni. Není to hodnocení, jen přehled pro deklaraci AI.
     </p>
     <ul class="lv small">
       <li><b>{levels[0]}×</b> úroveň 1 <span class="muted">korektura</span></li>

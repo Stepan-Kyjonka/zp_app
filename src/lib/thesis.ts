@@ -107,7 +107,14 @@ export interface IngestResult {
 /** Načte soubor, rozparsuje ve Workeru a uloží snapshot (jen když se něco změnilo). */
 export async function ingestFile(file: File): Promise<IngestResult> {
   if (!/\.docx$/i.test(file.name)) throw new Error('Vyber prosím dokument Wordu (.docx).');
-  const stats = await parseInWorker(await file.arrayBuffer());
+  let stats: DocStats;
+  try {
+    stats = await parseInWorker(await file.arrayBuffer());
+  } catch (e) {
+    // Chyby parseru (fflate, XML) jsou anglicky a technické
+    const msg = e instanceof Error ? e.message : '';
+    throw new Error(/zip/i.test(msg) ? 'Soubor není platný dokument Wordu (.docx). Není poškozený nebo zamčený heslem?' : `Dokument se nepodařilo přečíst${msg && !/^[\x00-\x7F]*$/.test(msg) ? `: ${msg}` : '.'}`);
+  }
   const prev = await db.snapshots.orderBy('takenAt').last();
   const snapshot: Snapshot = { takenAt: Date.now(), fileModified: file.lastModified, fileName: file.name, stats };
   const same =

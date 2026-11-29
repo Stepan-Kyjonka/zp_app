@@ -66,7 +66,16 @@ const CHECKS: Record<TableName, (r: Record<string, unknown>) => boolean> = {
   snapshots: (r) => isNum(r.takenAt) && typeof r.stats === 'object' && r.stats !== null && Array.isArray((r.stats as { sections?: unknown }).sections),
   sessions: (r) => isNum(r.startedAt) && isNum(r.focusMinutes) && isStr(r.kind) && optNum(r.endedAt),
   missions: (r) => isStr(r.title) && isStr(r.size) && typeof r.done === 'boolean',
-  aiLogs: (r) => isNum(r.at) && isStr(r.tool) && Array.isArray(r.tags) && [1, 2, 3].includes(r.level as number),
+  aiLogs: (r) =>
+    isNum(r.at) &&
+    isStr(r.tool) &&
+    ['trochu', 'hodne'].includes(r.intensity as string) &&
+    Array.isArray(r.tags) &&
+    r.tags.every(isStr) &&
+    [1, 2, 3].includes(r.level as number) &&
+    optNum(r.tokensIn) &&
+    optNum(r.tokensCached) &&
+    optNum(r.tokensOut),
   xp: (r) => isNum(r.at) && isNum(r.amount) && isStr(r.source),
   chapters: (r) => isStr(r.key) && isNum(r.min) && isNum(r.max),
   kv: (r) => isStr(r.key) && isJsonSafe(r.value),

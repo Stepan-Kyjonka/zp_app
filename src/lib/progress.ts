@@ -84,6 +84,8 @@ export const MIN_WORKDAYS = 3;
 export const TIGHT_DAYS = 7;
 
 const dny = (n: number) => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
+/** „každé 2 týdny“, „každých 5 týdnů“ */
+const kazdeTydny = (n: number) => (n <= 4 ? `každé ${n} týdny` : `každých ${n} týdnů`);
 const pracovni = (n: number) => (n === 1 ? 'pracovní den' : n >= 2 && n <= 4 ? 'pracovní dny' : 'pracovních dní');
 
 export interface ForecastInput {
@@ -160,7 +162,7 @@ export function forecast(i: ForecastInput): Forecast {
   const perWeek = extra / weeks;
   const hint =
     perWeek <= 0.5
-      ? `Přidej asi ${extra} ${pracovni(extra)} do termínu, třeba 1 den navíc každých ${Math.max(2, Math.round(weeks / extra))} týdny.`
+      ? `Přidej asi ${extra} ${pracovni(extra)} do termínu, třeba 1 den navíc ${kazdeTydny(Math.max(2, Math.round(weeks / extra)))}.`
       : `Přidej asi ${extra} ${pracovni(extra)} do termínu (zhruba ${Math.ceil(perWeek)} týdně), nebo zvaž rezervní termín.`;
   return { ...base, state: 'skluz', reserveDays, pace, workRatio, finishAt, extraWorkDays: extra, text: `Při současném tempu chybí asi ${-reserveDays} ${dny(-reserveDays)}.`, hint };
 }

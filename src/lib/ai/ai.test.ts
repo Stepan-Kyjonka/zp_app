@@ -152,3 +152,12 @@ describe('záznamy v databázi', () => {
     expect(await d.aiLogs.count()).toBe(0);
   });
 });
+
+describe('odolnost vůči neznámým hodnotám (záloha z novější verze)', () => {
+  it('neznámý štítek a intenzita appku neshodí', () => {
+    const log = { at: 1, tool: 'claude', intensity: 'extremne', tags: ['preklad', 'zdroje'], level: 2 } as unknown as AiLog;
+    const t = logTokens(log);
+    const known = logTokens({ at: 1, tool: 'claude', intensity: 'trochu', tags: ['zdroje'], level: 2 });
+    expect(t).toEqual(known);
+  });
+});

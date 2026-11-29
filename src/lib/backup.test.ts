@@ -73,3 +73,14 @@ describe('záloha a obnova', () => {
     expect(backupFileName(new Date(2026, 10, 9))).toBe('yggdrasil-zaloha-2026-11-09.json');
   });
 });
+
+describe('kontrola záznamů AI v záloze', () => {
+  const wrap = (log: Record<string, unknown>) =>
+    JSON.stringify({ app: 'yggdrasil', format: 1, exportedAt: 'x', tables: { aiLogs: [log] } });
+  it('přijme platný záznam a odmítne neznámou intenzitu nebo štítek, který není text', () => {
+    expect(() => parseBackup(wrap({ at: 1, tool: 'claude', intensity: 'trochu', tags: ['zdroje'], level: 2 }))).not.toThrow();
+    expect(() => parseBackup(wrap({ at: 1, tool: 'claude', intensity: 'moc', tags: [], level: 2 }))).toThrow('aiLogs, záznam 1');
+    expect(() => parseBackup(wrap({ at: 1, tool: 'claude', intensity: 'trochu', tags: [3], level: 2 }))).toThrow('aiLogs');
+    expect(() => parseBackup(wrap({ at: 1, tool: 'claude', intensity: 'trochu', tags: [], level: 2, tokensIn: 'x' }))).toThrow('aiLogs');
+  });
+});

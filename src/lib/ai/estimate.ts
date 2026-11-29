@@ -74,10 +74,12 @@ export function logTokens(log: AiLog, cfg: AiConfig = AI_CONFIG): TokenSplit {
     return { freshIn: log.tokensIn ?? 0, cachedIn: log.tokensCached ?? 0, out: log.tokensOut ?? 0, exact: true };
   }
   const tool = isToolId(log.tool, cfg) ? cfg.tools[log.tool] : cfg.tools.claude;
-  const p = tool.presets[log.intensity];
+  // Neznámá intenzita nebo štítek (např. ze zálohy novější verze) appku neshodí
+  const p = tool.presets[log.intensity] ?? tool.presets.trochu;
   const f = { freshIn: 1, cachedIn: 1, out: 1 };
   for (const tag of log.tags) {
     const tf = cfg.tagFactors[tag];
+    if (!tf) continue;
     f.freshIn = Math.max(f.freshIn, tf.freshIn);
     f.cachedIn = Math.max(f.cachedIn, tf.cachedIn);
     f.out = Math.max(f.out, tf.out);

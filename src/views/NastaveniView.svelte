@@ -61,6 +61,16 @@
       aiMsg = 'Vlastní elektřina: zadej 0 až 2000 g CO₂e/kWh.';
       return;
     }
+    // Ceny a kurz musí být kladné, předplatné může být 0 (prázdné pole = výchozí hodnota)
+    const positive = [o.usdCzk, ...Object.values(o.prices ?? {}).flatMap((p) => Object.values(p ?? {}))];
+    if (positive.some((v) => v !== undefined && !(Number.isFinite(v) && v > 0))) {
+      aiMsg = 'Kurz a ceny API musí být kladná čísla. Prázdné pole vrátí výchozí hodnotu.';
+      return;
+    }
+    if (Object.values(o.subscriptions ?? {}).some((v) => v !== undefined && !(Number.isFinite(v) && v >= 0))) {
+      aiMsg = 'Předplatné musí být 0 Kč nebo víc.';
+      return;
+    }
     await saveAiOverrides(o);
     aiMsg = 'Odhady AI uloženy. Přepočítají se i starší záznamy.';
   }
