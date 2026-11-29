@@ -43,7 +43,8 @@ export interface DocStats {
   /** Počet příloh (styl „Příloha“) */
   appendices: number;
   /** Kontrolní hodnoty z docProps/app.xml (celý dokument) */
-  wordApp: { pages?: number; words?: number; charsWithSpaces?: number };
+  /** editMinutes = Celková doba úprav ve Wordu (TotalTime) */
+  wordApp: { pages?: number; words?: number; charsWithSpaces?: number; editMinutes?: number };
   /** Otisky odstavců těla – pro počítání revizí bez ukládání textu */
   paragraphHashes: string[];
   /** Upozornění parseru (např. nenalezený Úvod) */

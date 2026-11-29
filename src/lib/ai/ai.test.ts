@@ -27,14 +27,14 @@ describe('úroveň podle MPR 4/2026', () => {
 });
 
 describe('odhad tokenů', () => {
-  it('Claude „trochu“ = 5 zpráv z presetu', () => {
-    expect(logTokens(log())).toEqual({ freshIn: 15_000, cachedIn: 200_000, out: 15_000, exact: false });
+  it('Claude „trochu“ = 4 zprávy z presetu (kalibrace z exportu)', () => {
+    expect(logTokens(log())).toEqual({ freshIn: 22_000, cachedIn: 680_000, out: 7_200, exact: false });
   });
   it('štítky násobí, při víc štítcích platí největší násobek', () => {
     const t = logTokens(log({ tags: ['zdroje', 'korektura'] }));
-    expect(t.freshIn).toBe(22_500); // 1,5×
-    expect(t.cachedIn).toBe(260_000); // 1,3× ze zdrojů
-    expect(t.out).toBe(18_000); // 1,2× z korektury
+    expect(t.freshIn).toBe(55_000); // 2,5× ze zdrojů
+    expect(t.cachedIn).toBe(1_700_000); // 2,5× ze zdrojů
+    expect(t.out).toBe(9_360); // 1,3× ze zdrojů (víc než 1,2× z korektury)
   });
   it('ručně zadané tokeny mají přednost a nemají rozpětí', () => {
     const t = logTokens(log({ tokensIn: 1000, tokensOut: 500 }));
@@ -48,31 +48,32 @@ describe('odhad tokenů', () => {
 describe('cena, energie, CO₂ a voda', () => {
   const e = estimateLog(log());
   it('cena přes API podle ceníku Opus 5.5 ($4 / $0,20 cache / $20)', () => {
-    expect(e.usd.mid).toBeCloseTo(0.4, 6);
-    expect(e.czk.mid).toBeCloseTo(0.4 * AI_CONFIG.fx.usdCzk, 6);
-    expect(e.usd.low).toBeCloseTo(0.2, 6);
-    expect(e.usd.high).toBeCloseTo(0.8, 6);
+    // 22 tis. × $4 + 680 tis. × $0,20 + 7,2 tis. × $20 (za milion)
+    expect(e.usd.mid).toBeCloseTo(0.368, 6);
+    expect(e.czk.mid).toBeCloseTo(0.368 * AI_CONFIG.fx.usdCzk, 6);
+    expect(e.usd.low).toBeCloseTo(0.184, 6);
+    expect(e.usd.high).toBeCloseTo(0.736, 6);
   });
   it('energie: nízký odhad < střední < vysoký', () => {
-    expect(e.wh.mid).toBeCloseTo(28.7, 6);
-    expect(e.wh.low).toBeCloseTo(6, 6);
-    expect(e.wh.high).toBeCloseTo(148, 6);
+    expect(e.wh.mid).toBeCloseTo(22 * 0.22 + 680 * 0.022 + 7.2 * 1.4, 6); // 29,88
+    expect(e.wh.low).toBeCloseTo((22 * 0.12 + 680 * 0.006 + 7.2 * 0.6) * 0.5, 6);
+    expect(e.wh.high).toBeCloseTo((22 * 0.4 + 680 * 0.1 + 7.2 * 3.2) * 2, 6);
   });
   it('CO₂ podle mixu datacenter poskytovatele, volitelně ČR / EU / vlastní', () => {
-    expect(e.gCo2.mid).toBeCloseTo((28.7 * 287) / 1000, 6);
+    expect(e.gCo2.mid).toBeCloseTo((29.88 * 287) / 1000, 6);
     const cz = estimateLog(log(), AI_CONFIG, 'cz');
-    expect(cz.gCo2.mid).toBeCloseTo((28.7 * 450) / 1000, 6);
+    expect(cz.gCo2.mid).toBeCloseTo((29.88 * 450) / 1000, 6);
     expect(gridIntensity('gemini', 'provider')).toBe(375);
     expect(gridIntensity('claude', 'custom', AI_CONFIG, 100)).toBe(100);
     expect(gridIntensity('claude', 'custom', AI_CONFIG, Number.NaN)).toBe(287);
   });
   it('voda: střední jen chlazení, vysoký i výroba elektřiny', () => {
-    expect(e.mlWater.mid).toBeCloseTo(28.7 * 0.15, 6);
-    expect(e.mlWater.high).toBeCloseTo(148 * (0.15 + 5.11), 6);
+    expect(e.mlWater.mid).toBeCloseTo(29.88 * 0.15, 6);
+    expect(e.mlWater.high).toBeCloseTo(e.wh.high * (0.15 + 5.11), 6);
   });
   it('součet záznamů', () => {
     const s = sumEstimates([e, e]);
-    expect(s.wh.mid).toBeCloseTo(57.4, 6);
+    expect(s.wh.mid).toBeCloseTo(59.76, 6);
     expect(sumEstimates([]).wh.high).toBe(0);
   });
 });

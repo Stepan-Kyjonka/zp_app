@@ -187,7 +187,8 @@ function parseAppXml(xml: string | undefined): DocStats['wordApp'] {
     const v = xml.match(new RegExp(`<${tag}>(\\d+)</${tag}>`))?.[1];
     return v ? Number(v) : undefined;
   };
-  return { pages: num('Pages'), words: num('Words'), charsWithSpaces: num('CharactersWithSpaces') };
+  // TotalTime = „Celková doba úprav“ ve Vlastnostech souboru (minuty s otevřeným dokumentem)
+  return { pages: num('Pages'), words: num('Words'), charsWithSpaces: num('CharactersWithSpaces'), editMinutes: num('TotalTime') };
 }
 
 type HeadingKind = 'chapter' | 'h2' | 'h3' | 'unnumbered' | 'appendix' | 'toc' | 'reference' | 'other';

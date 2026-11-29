@@ -85,7 +85,7 @@ describe('parseDocx – struktura šablony OPF', () => {
   });
 
   it('čte kontrolní hodnoty Wordu a vrací otisky odstavců', () => {
-    expect(stats.wordApp).toEqual({ pages: 48, words: 9654, charsWithSpaces: 999 });
+    expect(stats.wordApp).toEqual({ pages: 48, words: 9654, charsWithSpaces: 999, editMinutes: 480 });
     expect(stats.paragraphHashes).toHaveLength(8);
     expect(stats.warnings).toEqual([]);
   });

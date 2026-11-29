@@ -36,10 +36,10 @@
         "source": "claude-pro-eu"
       },
       "presets": {
-        "trochu": { "label": "pár dotazů", "messages": 5, "freshIn": 3000, "cachedIn": 40000, "out": 3000 },
-        "hodne": { "label": "dlouhá práce", "messages": 20, "freshIn": 3000, "cachedIn": 40000, "out": 3000 }
+        "trochu": { "label": "pár dotazů", "messages": 4, "freshIn": 5500, "cachedIn": 170000, "out": 1800 },
+        "hodne": { "label": "dlouhá práce", "messages": 25, "freshIn": 5500, "cachedIn": 170000, "out": 1800 }
       },
-      "presetNote": "Opus 5.5 s effortem High v Claude projektu se soubory: na zprávu ~3 tis. nových tokenů (dotaz, vložený text), ~40 tis. tokenů kontextu projektu a historie z cache a ~3 tis. tokenů výstupu včetně přemýšlení. Odhad, ne měření."
+      "presetNote": "Kalibrováno z vlastního exportu konverzací k diplomce (claude.ai, listopad 2026). Opus 5.5 na jednu tvou zprávu často udělá několik kroků s nástroji (hledání, čtení souborů) a každý znovu načte celý kontext. Průměr na zprávu bez rešeršních nástrojů: ~5,5 tis. nových tokenů, ~170 tis. tokenů z cache (systémový prompt, instrukce projektu, historie, výsledky nástrojů) a ~1,8 tis. výstupu (v exportu 1,4–1,6 tis., přemýšlení se tam může ukládat zkrácené). Lehký den s AI ~4 zprávy, náročný ~25 zpráv. Systémový prompt claude.ai není veřejný, počítá se s ~20 tis. tokenů (12–30 tis.)."
     },
     "gemini": {
       "label": "Gemini",
@@ -62,10 +62,10 @@
 
   "tagFactors": {
     "napady": { "freshIn": 1, "cachedIn": 1, "out": 1 },
-    "zdroje": { "freshIn": 1.5, "cachedIn": 1.3, "out": 1 },
+    "zdroje": { "freshIn": 2.5, "cachedIn": 2.5, "out": 1.3 },
     "korektura": { "freshIn": 1.5, "cachedIn": 1, "out": 1.2 },
     "text": { "freshIn": 1, "cachedIn": 1, "out": 1.3 },
-    "note": "Rešerše přes Elicit, SciSpace a Consensus vrací do konverzace výsledky hledání (víc vstupu), korektura znamená vložený text, generování textu delší výstup. Při víc štítcích se bere největší násobek."
+    "note": "Rešerše (SciSpace, Consensus, Elicit, hledání na webu) vrací do konverzace výsledky hledání: v exportu měla taková zpráva ~4× víc nového vstupu i kontextu z cache a ~13 kroků s nástroji místo ~3. Sezení se štítkem zdroje je rešerše jen zčásti, proto násobek 2,5×. Korektura znamená vložený text, generování textu delší výstup. Při víc štítcích se bere největší násobek."
   },
 
   "tokenRange": { "low": 0.5, "high": 2, "note": "Počet a délka zpráv se odhaduje z jednoho klepnutí, proto rozpětí 0,5× až 2×." },
@@ -127,6 +127,7 @@
     "ember-eu": { "title": "Ember – European Electricity Review 2025 (EU 2024: 213 g/kWh)", "url": "https://ember-energy.org/latest-insights/european-electricity-review-2025/", "date": "2025-01" },
     "aws-wue": { "title": "AWS – Data centers: PUE 1,15 a WUE 0,15 l/kWh (2024)", "url": "https://aws.amazon.com/sustainability/data-centers/", "date": "2025" },
     "tree-co2": { "title": "One Tree Planted – How much CO₂ does a tree absorb?", "url": "https://onetreeplanted.org/blogs/stories/how-much-co2-does-tree-absorb", "date": "2026-11-29" },
-    "eea-cars": { "title": "EEA – Average CO₂ emissions from new cars and vans (2024: 106,8 g/km)", "url": "https://www.eea.europa.eu/en/newsroom/news/average-co2-emissions-from-new-cars-and-new-vans", "date": "2025" }
+    "eea-cars": { "title": "EEA – Average CO₂ emissions from new cars and vans (2024: 106,8 g/km)", "url": "https://www.eea.europa.eu/en/newsroom/news/average-co2-emissions-from-new-cars-and-new-vans", "date": "2025" },
+    "claude-export": { "title": "Vlastní export dat z claude.ai (Nastavení → Soukromí → Exportovat data), konverzace k diplomce", "url": "https://claude.ai/settings/data-privacy-controls", "date": "2026-11-29" }
   }
 }

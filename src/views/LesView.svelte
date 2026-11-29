@@ -14,6 +14,7 @@
   import ForecastCard from '../lib/ui/ForecastCard.svelte';
   import LevelCard from '../lib/ui/LevelCard.svelte';
   import Ratatoskr from '../lib/forest/Ratatoskr.svelte';
+  import { durationText } from '../lib/session/timer';
 
   const snap = $derived($latestSnapshot);
   const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
@@ -129,6 +130,11 @@
         </li>
         <li>{snap.stats.appendices} {plural(snap.stats.appendices, 'příloha', 'přílohy', 'příloh')} (do rozsahu se nepočítají)</li>
         {#if snap.stats.wordApp.pages}<li>Word udává {snap.stats.wordApp.pages} stran celého dokumentu</li>{/if}
+        {#if snap.stats.wordApp.editMinutes}
+          <li title="Word počítá čas s otevřeným a upravovaným dokumentem, Yggdrasil čas soustředění (včetně rešerší mimo Word).">
+            Doba úprav ve Wordu {durationText(snap.stats.wordApp.editMinutes)} · v Yggdrasilu {durationText(overview.roots.minutes)}
+          </li>
+        {/if}
       </ul>
       {#each snap.stats.warnings as w}<p class="small warn" role="status">⚠ {w}</p>{/each}
       <WatchPanel />

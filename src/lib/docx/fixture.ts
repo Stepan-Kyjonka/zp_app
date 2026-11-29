@@ -52,7 +52,7 @@ export function makeDocx(blocks: FixtureBlock[], app?: { pages: number; words: n
   };
   if (app)
     files['docProps/app.xml'] = strToU8(
-      `<Properties><Pages>${app.pages}</Pages><Words>${app.words}</Words><CharactersWithSpaces>999</CharactersWithSpaces></Properties>`,
+      `<Properties><Pages>${app.pages}</Pages><Words>${app.words}</Words><CharactersWithSpaces>999</CharactersWithSpaces><TotalTime>480</TotalTime></Properties>`,
     );
   return zipSync(files);
 }
