@@ -5,6 +5,7 @@
   import { PHASE_LABEL, SEASON_LABEL, type Phase, type Season } from '../lib/time';
   import { aiState, resetAiOverrides, saveAiOverrides } from '../lib/ai/config.svelte';
   import { AI_CONFIG, type AiOverrides, type GridChoice } from '../lib/ai/estimate';
+  import ExportPanel from '../lib/ui/ExportPanel.svelte';
 
   const phases: (Phase | 'auto')[] = ['auto', 'rano', 'den', 'soumrak', 'noc'];
   const seasons: (Season | 'auto')[] = ['auto', 'jaro', 'leto', 'podzim', 'zima'];
@@ -181,6 +182,8 @@
     </div>
     {#if aiMsg}<p class="small" role="status">{aiMsg}</p>{/if}
   </form>
+
+  <ExportPanel />
 </section>
 
 <style>
