@@ -118,6 +118,8 @@ export interface AiLog {
   level: 1 | 2 | 3;
   /** Přesné tokeny, pokud je znáš (jinak odhad z presetu) */
   tokensIn?: number;
+  /** Vstup čtený z cache (kontext projektu, historie) – levnější i úspornější */
+  tokensCached?: number;
   tokensOut?: number;
 }
 

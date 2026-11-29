@@ -24,6 +24,7 @@
   import { clockText, remainingMs } from './lib/session/timer';
   import { shortName } from './lib/groves';
   import MiseView from './views/MiseView.svelte';
+  import AiView from './views/AiView.svelte';
   import { ensureDefaultMissions } from './lib/missions/store';
 
   onMount(() => {
@@ -145,6 +146,8 @@
       <MiseView />
     {:else if router.route === 'sezeni'}
       <SezeniView />
+    {:else if router.route === 'ai'}
+      <AiView />
     {:else if router.route === 'nastaveni'}
       <NastaveniView />
     {:else}

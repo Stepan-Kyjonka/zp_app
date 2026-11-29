@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "updated": "2026-11-29",
+  "note": "Všechno jsou odhady. Studie se v energii na dotaz liší řádově, proto appka ukazuje rozpětí (nízký – střední – vysoký odhad). Hodnoty jde přepsat v Nastavení.",
+
+  "fx": {
+    "usdCzk": 21.71,
+    "eurCzk": 24.29,
+    "date": "2026-11-05",
+    "source": "cnb"
+  },
+
+  "models": {
+    "claude-opus-5-5": {
+      "label": "Claude Opus 5.5",
+      "usdPerMTok": { "input": 4, "cacheRead": 0.2, "output": 20 },
+      "source": "anthropic-pricing"
+    },
+    "gemini-3-1-pro": {
+      "label": "Gemini 3.1 Pro (API, náhrada za model v appce)",
+      "usdPerMTok": { "input": 2, "cacheRead": 0.2, "output": 12 },
+      "source": "gemini-pricing"
+    }
+  },
+
+  "tools": {
+    "claude": {
+      "label": "Claude",
+      "model": "claude-opus-5-5",
+      "grid": "aws",
+      "waterOnsite": "aws",
+      "subscription": {
+        "label": "Claude Pro",
+        "czkPerMonth": 529,
+        "note": "18 € + 21 % DPH = 21,78 € měsíčně, přepočteno kurzem ČNB",
+        "source": "claude-pro-eu"
+      },
+      "presets": {
+        "trochu": { "label": "pár dotazů", "messages": 5, "freshIn": 3000, "cachedIn": 40000, "out": 3000 },
+        "hodne": { "label": "dlouhá práce", "messages": 20, "freshIn": 3000, "cachedIn": 40000, "out": 3000 }
+      },
+      "presetNote": "Opus 5.5 s effortem High v Claude projektu se soubory: na zprávu ~3 tis. nových tokenů (dotaz, vložený text), ~40 tis. tokenů kontextu projektu a historie z cache a ~3 tis. tokenů výstupu včetně přemýšlení. Odhad, ne měření."
+    },
+    "gemini": {
+      "label": "Gemini",
+      "model": "gemini-3-1-pro",
+      "grid": "google",
+      "waterOnsite": "google",
+      "subscription": {
+        "label": "Google AI Plus",
+        "czkPerMonth": 149.99,
+        "note": "Běžná cena v ČR, se studentskou slevou může být nižší.",
+        "source": "google-ai-plus-cz"
+      },
+      "presets": {
+        "trochu": { "label": "pár dotazů", "messages": 4, "freshIn": 1500, "cachedIn": 6000, "out": 1500 },
+        "hodne": { "label": "dlouhá práce", "messages": 15, "freshIn": 1500, "cachedIn": 12000, "out": 1500 }
+      },
+      "presetNote": "Gemini v appce bez projektu se zdroji: kratší kontext (tarif Plus má okno ~128 tis. tokenů), na zprávu ~1,5 tis. nových tokenů a ~1,5 tis. výstupu. Model v appce Google nezveřejňuje, cena přes API je proto podle Gemini 3.1 Pro."
+    }
+  },
+
+  "tagFactors": {
+    "napady": { "freshIn": 1, "cachedIn": 1, "out": 1 },
+    "zdroje": { "freshIn": 1.5, "cachedIn": 1.3, "out": 1 },
+    "korektura": { "freshIn": 1.5, "cachedIn": 1, "out": 1.2 },
+    "text": { "freshIn": 1, "cachedIn": 1, "out": 1.3 },
+    "note": "Rešerše přes Elicit, SciSpace a Consensus vrací do konverzace výsledky hledání (víc vstupu), korektura znamená vložený text, generování textu delší výstup. Při víc štítcích se bere největší násobek."
+  },
+
+  "tokenRange": { "low": 0.5, "high": 2, "note": "Počet a délka zpráv se odhaduje z jednoho klepnutí, proto rozpětí 0,5× až 2×." },
+
+  "energyWhPer1kTokens": {
+    "output": { "low": 0.6, "mid": 1.4, "high": 3.2 },
+    "inputFresh": { "low": 0.12, "mid": 0.22, "high": 0.4 },
+    "inputCached": { "low": 0.006, "mid": 0.022, "high": 0.1 },
+    "derivation": [
+      "Výstup nízký: Epoch AI, ~0,3 Wh na dotaz s 500 výstupními tokeny (GPT-4o) → 0,6 Wh / 1 tis.",
+      "Výstup vysoký: Jegham a kol., Claude 3.7 Sonnet 0,95 Wh na krátký dotaz (300 výstupních tokenů) → ~3,2 Wh / 1 tis.",
+      "Výstup střední: geometrický průměr obou (1,4 Wh / 1 tis.).",
+      "Nový vstup: Jegham a kol. (rozdíl dlouhého a středního dotazu u Claude 3.7 Sonnet) ~0,12 Wh / 1 tis.; Epoch AI 10 tis. vstupu ~+2,2 Wh → 0,22; 100 tis. vstupu ~40 Wh → 0,4.",
+      "Vstup z cache: žádná studie ho neměří. Předpoklad: přeskočí většinu výpočtu, tedy 5–25 % energie nového vstupu (API ho účtuje za 5 % ceny).",
+      "Čísla ze studií už zahrnují režii datacentra (PUE). Nezahrnují trénink modelu, síť ani tvoje zařízení."
+    ],
+    "sources": ["epoch-chatgpt", "jegham-hungry", "google-gemini-footprint"]
+  },
+
+  "grids": {
+    "aws": { "label": "Mix datacenter AWS (Claude)", "gPerKwh": 287, "source": "jegham-hungry" },
+    "google": { "label": "Mix datacenter Google (Gemini, podle místa)", "gPerKwh": 375, "source": "google-gemini-footprint", "note": "0,09 g CO₂e na 0,24 Wh podle místní sítě; Google sám uvádí tržní 0,03 g (≈125 g/kWh) díky nákupu obnovitelné energie." },
+    "cz": { "label": "Elektřina v ČR", "gPerKwh": 450, "source": "ember-cz" },
+    "eu": { "label": "Průměr EU", "gPerKwh": 213, "source": "ember-eu" }
+  },
+
+  "water": {
+    "onsiteLPerKwh": { "aws": 0.15, "google": 1.08 },
+    "offsiteLPerKwh": 5.11,
+    "note": "Střední odhad počítá jen vodu na chlazení v datacentru. Vysoký přidává vodu spotřebovanou při výrobě elektřiny.",
+    "sources": ["aws-wue", "google-gemini-footprint", "jegham-hungry"]
+  },
+
+  "compare": {
+    "treeKgPerYear": 22,
+    "treeNote": "Vzrostlý strom pohltí zhruba 10–40 kg CO₂ ročně, běžně uváděný průměr je ~22 kg.",
+    "kettleWh": 100,
+    "kettleNote": "Ohřev 1 l vody z 20 na 100 °C: 4,186 kJ/(kg·K) × 80 K ≈ 93 Wh, s tepelnými ztrátami ~100 Wh (výpočet).",
+    "carGPerKm": 106.8,
+    "carNote": "Průměr nových osobních aut v EU 2024 (WLTP). Starší auta v reálném provozu vypouštějí víc.",
+    "phoneWh": 19,
+    "phoneNote": "Nabití telefonu s baterií ~4 000 mAh × 3,85 V ≈ 15 Wh plus ztráty nabíječky (výpočet).",
+    "ledW": 10,
+    "glassMl": 250,
+    "sources": ["tree-co2", "eea-cars"]
+  },
+
+  "sources": {
+    "anthropic-pricing": { "title": "Anthropic – Pricing (Claude API)", "url": "https://platform.claude.com/docs/en/about-claude/pricing", "date": "2026-11-29" },
+    "gemini-pricing": { "title": "Google AI Studio – Gemini API pricing", "url": "https://aistudio.google.com/docs/pricing", "date": "2026-11-29" },
+    "claude-pro-eu": { "title": "Anthropic – Claude je dostupný v Evropě (Pro za 18 € + DPH)", "url": "https://www.anthropic.com/news/claude-europe", "date": "2024-05-14" },
+    "google-ai-plus-cz": { "title": "Gemini – předplatné pro Česko (AI Plus 149,99 Kč)", "url": "https://gemini.google/cz/subscriptions/", "date": "2026-11-29" },
+    "cnb": { "title": "ČNB – kurzovní lístek (USD 21,71 Kč, EUR 24,29 Kč)", "url": "https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/", "date": "2026-11-05" },
+    "epoch-chatgpt": { "title": "Epoch AI – How much energy does ChatGPT use?", "url": "https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use", "date": "2025-02-07" },
+    "jegham-hungry": { "title": "Jegham a kol. – How Hungry is AI? Benchmarking Energy, Water, and Carbon Footprint of LLM Inference (arXiv 2505.09598)", "url": "https://arxiv.org/abs/2505.09598", "date": "2025-11" },
+    "google-gemini-footprint": { "title": "Google – Measuring the environmental impact of AI inference (arXiv 2508.15734)", "url": "https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference", "date": "2025-08-21" },
+    "mistral-lca": { "title": "Mistral AI – Our contribution to a global environmental standard for AI (1,14 g CO₂e a 45 ml vody na 400 tokenů)", "url": "https://mistral.ai/news/our-contribution-to-a-global-environmental-standard-for-ai", "date": "2025-07-22" },
+    "ember-cz": { "title": "Ember via Statista – Uhlíková intenzita výroby elektřiny v Česku (2023: ~450 g/kWh)", "url": "https://www.statista.com/statistics/1290171/carbon-intensity-power-sector-czechia/", "date": "2024" },
+    "ember-eu": { "title": "Ember – European Electricity Review 2025 (EU 2024: 213 g/kWh)", "url": "https://ember-energy.org/latest-insights/european-electricity-review-2025/", "date": "2025-01" },
+    "aws-wue": { "title": "AWS – Data centers: PUE 1,15 a WUE 0,15 l/kWh (2024)", "url": "https://aws.amazon.com/sustainability/data-centers/", "date": "2025" },
+    "tree-co2": { "title": "One Tree Planted – How much CO₂ does a tree absorb?", "url": "https://onetreeplanted.org/blogs/stories/how-much-co2-does-tree-absorb", "date": "2026-11-29" },
+    "eea-cars": { "title": "EEA – Average CO₂ emissions from new cars and vans (2024: 106,8 g/km)", "url": "https://www.eea.europa.eu/en/newsroom/news/average-co2-emissions-from-new-cars-and-new-vans", "date": "2025" }
+  }
+}

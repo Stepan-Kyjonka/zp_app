@@ -3,6 +3,8 @@
   import { ui } from '../lib/settings.svelte';
   import { chapterTargets, DEFAULT_SCOPE, resetChapterTargets, saveScope, scope, setChapterTarget } from '../lib/thesis';
   import { PHASE_LABEL, SEASON_LABEL, type Phase, type Season } from '../lib/time';
+  import { aiState, resetAiOverrides, saveAiOverrides } from '../lib/ai/config.svelte';
+  import { AI_CONFIG, type AiOverrides, type GridChoice } from '../lib/ai/estimate';
 
   const phases: (Phase | 'auto')[] = ['auto', 'rano', 'den', 'soumrak', 'noc'];
   const seasons: (Season | 'auto')[] = ['auto', 'jaro', 'leto', 'podzim', 'zima'];
@@ -23,6 +25,43 @@
     } catch (x) {
       msg = x instanceof Error ? x.message : 'Nepodařilo se uložit.';
     }
+  }
+
+  // ===== Odhady AI =====
+  const GRIDS: { id: GridChoice; label: string }[] = [
+    { id: 'provider', label: 'Mix datacenter poskytovatele' },
+    { id: 'cz', label: `ČR (${AI_CONFIG.grids.cz.gPerKwh} g/kWh)` },
+    { id: 'eu', label: `EU (${AI_CONFIG.grids.eu.gPerKwh} g/kWh)` },
+    { id: 'custom', label: 'Vlastní' },
+  ];
+  const aiCfg = $derived(aiState.cfg);
+  const aiGrid = $derived(aiState.overrides.grid ?? 'provider');
+  let aiMsg = $state('');
+
+  async function saveAiForm(e: SubmitEvent) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget as HTMLFormElement);
+    const n = (k: string) => {
+      const v = String(f.get(k) ?? '').replace(',', '.').trim();
+      return v === '' ? undefined : Number(v);
+    };
+    const o: AiOverrides = {
+      ...aiState.overrides,
+      grid: (f.get('grid') as GridChoice) || 'provider',
+      customGPerKwh: n('customG'),
+      usdCzk: n('usdCzk'),
+      subscriptions: { claude: n('subClaude'), gemini: n('subGemini') },
+      prices: {
+        'claude-opus-5-5': { input: n('pcIn'), cacheRead: n('pcCache'), output: n('pcOut') },
+        'gemini-3-1-pro': { input: n('pgIn'), cacheRead: n('pgCache'), output: n('pgOut') },
+      },
+    };
+    if (o.grid === 'custom' && !(o.customGPerKwh !== undefined && o.customGPerKwh >= 0 && o.customGPerKwh <= 2000)) {
+      aiMsg = 'Vlastní elektřina: zadej 0 až 2000 g CO₂e/kWh.';
+      return;
+    }
+    await saveAiOverrides(o);
+    aiMsg = 'Odhady AI uloženy. Přepočítají se i starší záznamy.';
   }
 
   async function saveScopeForm(e: SubmitEvent) {
@@ -100,6 +139,48 @@
     <p class="small muted">Cíle kapitol se objeví po připojení diplomky. Výchozí plán: Úvod 4–5, kap. 1 13–15, kap. 2 8–10, kap. 3 12–15, kap. 4 10–12, Závěr 2 strany.</p>
   {/if}
   {#if msg}<p class="small" role="status">{msg}</p>{/if}
+
+  <h2>Odhady AI</h2>
+  <form class="ai" onsubmit={saveAiForm}>
+    <fieldset class="row">
+      <legend class="label">Elektřina pro CO₂e</legend>
+      {#each GRIDS as g (g.id)}
+        <label class="small"><input type="radio" name="grid" value={g.id} checked={aiGrid === g.id} /> {g.label}</label>
+      {/each}
+      <label class="small">g/kWh <input name="customG" type="number" min="0" max="2000" step="1" value={aiState.overrides.customGPerKwh ?? ''} placeholder="např. 300" /></label>
+    </fieldset>
+    <div class="row">
+      <span class="label">Předplatné Kč / měsíc</span>
+      <label class="small">{aiCfg.tools.claude.subscription.label} <input name="subClaude" type="number" min="0" step="0.01" value={aiCfg.tools.claude.subscription.czkPerMonth} /></label>
+      <label class="small">{aiCfg.tools.gemini.subscription.label} <input name="subGemini" type="number" min="0" step="0.01" value={aiCfg.tools.gemini.subscription.czkPerMonth} /></label>
+      <span class="small muted">{aiCfg.tools.gemini.subscription.note}</span>
+    </div>
+    <div class="row">
+      <span class="label">Kurz USD</span>
+      <label class="small"><input name="usdCzk" type="number" min="1" step="0.01" value={aiCfg.fx.usdCzk} /> Kč</label>
+      <span class="small muted">ČNB k {new Date(AI_CONFIG.fx.date).toLocaleDateString('cs-CZ')}</span>
+    </div>
+    <div class="row">
+      <span class="label">Ceny API $ / 1 mil. tokenů</span>
+      <span class="small">{aiCfg.models['claude-opus-5-5'].label}:</span>
+      <label class="small">vstup <input name="pcIn" type="number" min="0" step="0.01" value={aiCfg.models['claude-opus-5-5'].usdPerMTok.input} /></label>
+      <label class="small">cache <input name="pcCache" type="number" min="0" step="0.01" value={aiCfg.models['claude-opus-5-5'].usdPerMTok.cacheRead} /></label>
+      <label class="small">výstup <input name="pcOut" type="number" min="0" step="0.01" value={aiCfg.models['claude-opus-5-5'].usdPerMTok.output} /></label>
+    </div>
+    <div class="row">
+      <span class="label"></span>
+      <span class="small">Gemini 3.1 Pro:</span>
+      <label class="small">vstup <input name="pgIn" type="number" min="0" step="0.01" value={aiCfg.models['gemini-3-1-pro'].usdPerMTok.input} /></label>
+      <label class="small">cache <input name="pgCache" type="number" min="0" step="0.01" value={aiCfg.models['gemini-3-1-pro'].usdPerMTok.cacheRead} /></label>
+      <label class="small">výstup <input name="pgOut" type="number" min="0" step="0.01" value={aiCfg.models['gemini-3-1-pro'].usdPerMTok.output} /></label>
+    </div>
+    <div class="row">
+      <button class="btn ghost small-btn" type="submit">Uložit odhady AI</button>
+      <button class="btn ghost small-btn" type="button" onclick={() => resetAiOverrides().then(() => (aiMsg = 'Vráceno na hodnoty z rešerše.'))}>Vrátit výchozí</button>
+      <span class="small muted">Zdroje všech čísel jsou na stránce <a href="#/ai">AI</a>.</span>
+    </div>
+    {#if aiMsg}<p class="small" role="status">{aiMsg}</p>{/if}
+  </form>
 </section>
 
 <style>
@@ -132,6 +213,10 @@
   th { text-align: left; font-weight: 500; font-size: 0.76rem; color: var(--ink-3); padding: 4px 6px; }
   td { padding: 5px 6px; border-bottom: 1px solid var(--grid); }
   .reset { margin-top: 10px; }
+  .ai fieldset { border: 0; margin: 0; padding: 8px 0; }
+  .ai legend { float: left; min-width: 120px; padding: 0; margin-right: 10px; }
+  .ai label { display: inline-flex; align-items: center; gap: 6px; }
+  .ai input[type='number'] { width: 84px; }
   .nw { white-space: nowrap; }
   @media (max-width: 560px) {
     .ttl { display: none; }

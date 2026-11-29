@@ -22,6 +22,8 @@
   import { chapterTargets } from '../lib/thesis';
   import { plural } from '../lib/time';
   import { WORK_KINDS, type Session, type WorkKind } from '../lib/types';
+  import AiQuickLog from '../lib/ai/AiQuickLog.svelte';
+  import { askedFor } from '../lib/ai/store';
 
   const s = $derived(timer.s);
   const preset = $derived(T.PRESETS[s.preset]);
@@ -57,6 +59,27 @@
     const next = THRESH[size];
     return { label: SIZE_LABEL[size], nextLabel: next ? SIZE_GENITIVE[size + 1] : null, missing: next ? next - min : 0 };
   });
+
+  // ===== AI k sezení (jedno klepnutí, nabídne se po bloku) =====
+  const aiSession = $derived.by(() => {
+    const last = sessions[0];
+    const from = new Date(clock.now).setHours(0, 0, 0, 0);
+    return last?.id !== undefined && (last.endedAt ?? last.startedAt) >= from ? last.id : undefined;
+  });
+  let aiAnswer = $state<{ id: number; value: 'ai' | 'zadne' | undefined } | null>(null);
+  let aiMore = $state(false);
+  $effect(() => {
+    const id = aiSession;
+    aiMore = false;
+    if (id === undefined) {
+      aiAnswer = null;
+      return;
+    }
+    void askedFor(id).then((value) => {
+      if (aiSession === id) aiAnswer = { id, value };
+    });
+  });
+  const showAi = $derived(aiSession !== undefined && aiAnswer?.id === aiSession && s.phase !== 'focus');
 
   const statusText = $derived(
     s.phase === 'focus'
@@ -208,6 +231,27 @@
     {#if today.sessions && s.phase !== 'focus'}
       <button class="btn ghost small-btn" onclick={endSession} title="Další blok založí nové sezení (nový strom)">Ukončit sezení</button>
     {/if}
+    {#if showAi && aiAnswer}
+      <div class="ai-box">
+        {#if aiAnswer.value === undefined || aiMore}
+          <AiQuickLog
+            sessionId={aiSession}
+            title={aiMore ? 'Další nástroj k tomuto sezení' : 'Použil jsi v tomhle sezení AI?'}
+            showNone={!aiMore}
+            onsaved={(v) => {
+              aiAnswer = { id: aiSession!, value: v };
+              aiMore = false;
+            }}
+          />
+        {:else}
+          <p class="small ai-done">
+            {aiAnswer.value === 'ai' ? 'AI k sezení zapsaná.' : 'Sezení bez AI.'}
+            <button class="linkish" onclick={() => (aiMore = true)}>Zapsat {aiAnswer.value === 'ai' ? 'další nástroj' : 'přece jen AI'}</button>
+            · <a href="#/ai">Odhad stopy</a>
+          </p>
+        {/if}
+      </div>
+    {/if}
   </article>
 
   <article class="glass c-history" aria-labelledby="h-title">
@@ -338,6 +382,9 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
   .small-btn { padding: 8px 12px; font-size: 0.85rem; }
   .tree-info { margin: 0 0 12px; }
+  .ai-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--grid); }
+  .ai-done { margin: 0; }
+  .linkish { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
   th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 0.76rem; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
   td { padding: 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
