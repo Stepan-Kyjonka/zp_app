@@ -2,10 +2,12 @@
   /** Domovská obrazovka: progress, háje kapitol, stav dokumentu a kalibrace. */
   import { cappedPages, groveRows } from '../lib/groves';
   import { DEFAULT_CHARS_PER_PAGE, normPages } from '../lib/pages';
-  import { bodyPages, calibration, chapterTargets, DEFAULT_SCOPE, latestSnapshot, scope } from '../lib/thesis';
+  import { bodyPages, calibration, chapterTargets, DEFAULT_SCOPE, latestSnapshot, recentSnapshots, scope } from '../lib/thesis';
   import { fmt, plural } from '../lib/time';
   import Calibration from '../lib/ui/Calibration.svelte';
-  import ConnectThesis from '../lib/ui/ConnectThesis.svelte';
+  import WatchPanel from '../lib/ui/WatchPanel.svelte';
+  import { progressSince, startOfDay } from '../lib/diff';
+  import { clock } from '../lib/settings.svelte';
 
   const snap = $derived($latestSnapshot);
   const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
@@ -17,6 +19,8 @@
   const scaleMax = $derived(Math.max(22, ...rows.map((r) => Math.max(r.pages, r.max))));
   const overRows = $derived(rows.filter((r) => r.over));
   const loadedAt = $derived(snap ? new Date(snap.takenAt).toLocaleString('cs-CZ') : '');
+  const today = $derived(progressSince($recentSnapshots ?? [], startOfDay(clock.now), cal));
+  const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt.format(Math.abs(n));
 </script>
 
 {#if !snap}
@@ -27,8 +31,9 @@
         Každé sezení zasadí strom, každá kapitola je háj a uprostřed roste Yggdrasil. Připoj svou diplomku a les začne
         růst podle skutečného textu.
       </p>
-      <ConnectThesis />
+      <WatchPanel />
       <p class="small muted">Z dokumentu se ukládají jen čísla, nadpisy a otisky odstavců. Text práce zůstává jen ve Wordu.</p>
+      <p class="small muted">Nebo soubor přetáhni kamkoli do okna.</p>
     </article>
   </div>
 {:else}
@@ -44,6 +49,12 @@
         <div><div class="label">Normostrany</div><div class="v">{fmt.format(normPages(snap.stats.body.chars))}</div><div class="d">1 800 znaků</div></div>
         <div><div class="label">Slova</div><div class="v">{fmt.format(snap.stats.body.words)}</div><div class="d">bez tabulek</div></div>
         <div><div class="label">Citace v textu</div><div class="v">{fmt.format(snap.stats.body.citations)}</div><div class="d">{snap.stats.references} v literatuře</div></div>
+      </div>
+      <div class="today" aria-label="Dnešní změny v dokumentu">
+        <span class="label">Dnes v dokumentu</span>
+        <span><b>{signed(today.pagesDelta)}</b> {plural(Math.abs(today.pagesDelta), 'strana', 'strany', 'stran')}</span>
+        <span><b>{signed(today.wordsDelta)}</b> slov</span>
+        <span><b>{today.revised}</b> {plural(today.revised, 'upravený odstavec', 'upravené odstavce', 'upravených odstavců')}</span>
       </div>
     </article>
 
@@ -81,7 +92,7 @@
         {#if snap.stats.wordApp.pages}<li>Word udává {snap.stats.wordApp.pages} stran celého dokumentu</li>{/if}
       </ul>
       {#each snap.stats.warnings as w}<p class="small warn" role="status">⚠ {w}</p>{/each}
-      <ConnectThesis label="Načíst znovu" ghost />
+      <WatchPanel />
     </article>
 
     <article class="glass c-cal" aria-labelledby="c-title">
@@ -165,5 +176,16 @@
   .file { margin: 6px 0; }
   .facts { margin: 6px 0 12px; padding-left: 18px; color: var(--ink-2); }
   .warn { color: var(--ink-1); font-weight: 500; }
+  .today {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    align-items: baseline;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--grid);
+    font-size: 0.88rem;
+  }
+  .today .label { width: 100%; }
   article p { margin: 8px 0; }
 </style>

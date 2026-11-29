@@ -14,6 +14,11 @@
   import LesView from './views/LesView.svelte';
   import NastaveniView from './views/NastaveniView.svelte';
   import Placeholder from './views/Placeholder.svelte';
+  import DropZone from './lib/ui/DropZone.svelte';
+  import { restoreWatch } from './lib/watch.svelte';
+  import { onMount } from 'svelte';
+
+  onMount(() => void restoreWatch());
 
   // Promítnout režim (světlý/tmavý, úsporný) při každé změně nastavení nebo času
   $effect(() => {
@@ -41,6 +46,7 @@
 </script>
 
 <Forest {groves} progress={forestProgress} />
+<DropZone />
 
 <div class="shell">
   <header>

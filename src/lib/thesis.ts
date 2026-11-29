@@ -16,6 +16,13 @@ export interface ScopeTarget {
 export const DEFAULT_SCOPE: ScopeTarget = { min: 45, target: 55, max: 65 };
 
 export const latestSnapshot = liveQuery(() => db.snapshots.orderBy('takenAt').last());
+/** Snapshoty za poslední 3 dny + jeden starší (výchozí bod pro „dnes“) */
+export const recentSnapshots = liveQuery(async () => {
+  const since = Date.now() - 3 * 86_400_000;
+  const recent = await db.snapshots.where('takenAt').above(since).toArray();
+  const before = await db.snapshots.where('takenAt').belowOrEqual(since).last();
+  return before ? [before, ...recent] : recent;
+});
 export const chapterTargets = liveQuery(() => db.chapters.toArray());
 export const calibration = liveQuery(
   async () => (await kvGet<Calibration>('calibration')) ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE },
