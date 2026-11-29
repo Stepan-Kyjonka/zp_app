@@ -11,6 +11,7 @@
   import { overview } from './lib/overview.svelte';
   import { chime } from './lib/session/sound';
   import { untrack } from 'svelte';
+  import { unlockedKinds } from './lib/forest/plant';
   import LesView from './views/LesView.svelte';
   import NastaveniView from './views/NastaveniView.svelte';
   import Placeholder from './views/Placeholder.svelte';
@@ -57,8 +58,25 @@
     kinds: ['smrk'],
   }));
   // Háje lesa podle poslední verze diplomky, světový strom podle celkového progressu
-  const groves = $derived<GroveState[]>(overview.rows.length ? toGroveStates(overview.rows) : DEFAULT_GROVES);
+  const unlocked = $derived(unlockedKinds(overview.levelIdx));
+  // Hotová kapitola má u popisku ✓; stromy ze sezení rostou v háji své kapitoly
+  const groves = $derived<GroveState[]>(
+    overview.rows.length
+      ? toGroveStates(overview.rows).map((g, i) => ({
+          ...g,
+          // Druh, který úroveň ještě neodemkla, roste zatím jako smrk
+          kinds: g.kinds.map((k) => (unlocked.has(k) ? k : 'smrk')),
+          name: overview.rows[i].done ? `${g.name} ✓` : g.name,
+          trees: overview.planted.byGrove[g.key] ?? [],
+        }))
+      : DEFAULT_GROVES,
+  );
   const forestProgress = $derived(Math.min(1, overview.progress.total));
+  const forestExtras = $derived({
+    animals: Object.fromEntries(overview.animals.map((a) => [a.id, a.on])),
+    firefliesAllYear: overview.levelIdx >= 5,
+    clearing: overview.planted.clearing,
+  });
   const lvl = $derived(overview.level);
 
   // Nová úroveň: oslava jen při postupu (pokles XP po smazání nic nehlásí)
@@ -81,7 +99,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<Forest {groves} progress={forestProgress} />
+<Forest {groves} progress={forestProgress} extras={forestExtras} />
 <DropZone />
 {#if timer.focusMode}<FocusMode chapterName={focusChapter} />{/if}
 

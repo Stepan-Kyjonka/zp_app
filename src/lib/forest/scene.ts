@@ -2,8 +2,10 @@
  * Renderer pixelového lesa. Kreslí do malého plátna (1 px = 1 herní pixel),
  * CSS ho zvětší celočíselně s `image-rendering: pixelated`.
  */
+import { resample } from '../session/growth';
 import type { Phase, Season } from '../time';
 import type { TreeKind } from '../types';
+import { SIZE_SCALE, type AnimalId, type SessionTree } from './plant';
 import { SPRITES, canopyColors, drawSprite } from './sprites';
 
 export interface GroveState {
@@ -12,6 +14,8 @@ export interface GroveState {
   /** Naplnění háje: strany / minimum kapitoly (0 … 1,35) */
   fill: number;
   kinds: TreeKind[];
+  /** Stromy zasazené sezeními na této kapitole */
+  trees?: SessionTree[];
 }
 
 export interface SceneState {
@@ -22,7 +26,44 @@ export interface SceneState {
   progress: number;
   tick: number;
   motion: boolean;
-  extras: { owl?: boolean; fireflies?: boolean };
+  extras: {
+    /** Odemčená zvířata a prvky */
+    animals?: Partial<Record<AnimalId, boolean>>;
+    /** Světlušky i v zimě (úroveň Les) */
+    firefliesAllYear?: boolean;
+    /** Stromy ze sezení bez kapitoly (mýtina u světového stromu) */
+    clearing?: SessionTree[];
+  };
+}
+
+/** Pixelová mapa stromu ze sezení ve své velikosti (s mezipamětí) */
+const scaledCache = new Map<string, string[]>();
+export function scaledTree(kind: TreeKind, size: number): string[] {
+  const key = `${kind}:${size}`;
+  let rows = scaledCache.get(key);
+  if (!rows) {
+    const base = SPRITES[kind];
+    const f = SIZE_SCALE[size as 0 | 1 | 2 | 3] ?? 1;
+    const w = Math.max(...base.map((r) => r.length));
+    rows = f === 1 ? base : resample(base, Math.max(3, Math.round(w * f)), Math.max(3, Math.round(base.length * f)));
+    scaledCache.set(key, rows);
+  }
+  return rows;
+}
+
+/** Potok: vlnitá modrá stuha přes popředí (v zimě zamrzlá) */
+function drawStream(ctx: Ctx, W: number, y0: number, winter: boolean, t: number): void {
+  const water = winter ? '#b8d4e8' : '#4f8fc8';
+  const light = winter ? '#e8f2fa' : '#9fd0f0';
+  for (let x = 0; x < W; x++) {
+    const y = Math.round(y0 + 3 * Math.sin(x / 17) + 1.5 * Math.sin(x / 7 + 1));
+    ctx.fillStyle = water;
+    ctx.fillRect(x, y, 1, 3);
+    if ((x + t) % 9 === 0 || (winter && x % 13 === 0)) {
+      ctx.fillStyle = light;
+      ctx.fillRect(x, y + 1, 1, 1);
+    }
+  }
 }
 
 export interface SceneResult {
@@ -202,6 +243,10 @@ export function drawScene(ctx: Ctx, W: number, H: number, s: SceneState): SceneR
     ctx.fillRect((rg() * W) | 0, groundY + ((rg() * (H - groundY)) | 0), 1, 1);
   }
 
+  const an = s.extras.animals ?? {};
+  // Potok těsně pod obzorem (stromy hájů stojí před ním)
+  if (an.potok) drawStream(ctx, W, groundY + 1, winter, t);
+
   // Háje kolem světového stromu
   const cx = Math.round(W / 2);
   const n = s.groves.length;
@@ -218,17 +263,22 @@ export function drawScene(ctx: Ctx, W: number, H: number, s: SceneState): SceneR
     const count = Math.round(fill * 9);
     const rr = rng(100 + i);
     const spread = Math.min(46, W * 0.12);
-    const trees = Array.from({ length: count }, (_, k) => ({
-      kind: gr.kinds[k % gr.kinds.length],
-      dx: Math.round((rr() - 0.5) * spread),
-      dy: Math.round(rr() * 14),
-    })).sort((a, b) => a.dy - b.dy);
-    trees.forEach((tr, k) => {
-      const sp = SPRITES[tr.kind];
+    // Hustota háje podle stran (vzadu) + stromy ze sezení (vpředu), kreslené odzadu dopředu
+    const items: { kind: TreeKind; rows: string[]; x: number; bottom: number }[] = [];
+    for (let k = 0; k < count; k++) {
+      const kind = gr.kinds[k % gr.kinds.length];
+      items.push({ kind, rows: SPRITES[kind], x: gx + Math.round((rr() - 0.5) * spread), bottom: groundY + 4 + Math.round(rr() * 10) });
+    }
+    for (const tr of gr.trees ?? []) {
+      const r2 = rng(7919 + tr.id);
+      items.push({ kind: tr.kind, rows: scaledTree(tr.kind, tr.size), x: gx + Math.round((r2() - 0.5) * spread * 1.15), bottom: groundY + 9 + Math.round(r2() * 9) });
+    }
+    items.sort((a, b) => a.bottom - b.bottom);
+    items.forEach((it, k) => {
       const sway = s.motion && (t + k + i) % 4 === 0 ? 1 : 0;
-      drawSprite(ctx, sp, gx + tr.dx - (sp[0].length >> 1), groundY + 4 + tr.dy - sp.length, canopyColors(tr.kind, S), sway, winter);
+      drawSprite(ctx, it.rows, it.x - (it.rows[0].length >> 1), it.bottom - it.rows.length, canopyColors(it.kind, S), sway, winter);
     });
-    if (count === 0) {
+    if (items.length === 0) {
       // prázdný háj: jen kopeček hlíny se semínkem
       ctx.fillStyle = shade(winter ? '#c8d2da' : P.ground, -25);
       ctx.fillRect(gx - 3, groundY + 10, 7, 2);
@@ -240,9 +290,37 @@ export function drawScene(ctx: Ctx, W: number, H: number, s: SceneState): SceneR
 
   // Světový strom Yggdrasil + Ratatoskr
   const unit = Math.min(70, Math.round(groundY * 0.95));
-  drawWorldTree(ctx, cx, groundY + 16, s.progress, S, unit);
+  const base = groundY + 16;
+  drawWorldTree(ctx, cx, base, s.progress, S, unit);
+  const treeH = Math.round(unit * (0.55 + 0.45 * s.progress));
+
+  // Mýtina: stromy ze sezení bez kapitoly po stranách kmene
+  const clearing = s.extras.clearing ?? [];
+  clearing
+    .map((tr, k) => {
+      const r3 = rng(104729 + tr.id);
+      const side = k % 2 === 0 ? -1 : 1;
+      const rows = scaledTree(tr.kind, tr.size);
+      return { tr, rows, x: cx + side * Math.round(10 + r3() * Math.min(40, W * 0.09)), bottom: groundY + 8 + Math.round(r3() * 8) };
+    })
+    .sort((a, b) => a.bottom - b.bottom)
+    .forEach((it, k) => {
+      const sway = s.motion && (t + k) % 5 === 0 ? 1 : 0;
+      drawSprite(ctx, it.rows, it.x - (it.rows[0].length >> 1), it.bottom - it.rows.length, canopyColors(it.tr.kind, S), sway, winter);
+    });
+
   drawSprite(ctx, SPRITES.veverka, cx + 9, groundY + 10, {});
-  if (s.extras.owl && ph === 'noc') drawSprite(ctx, SPRITES.sova, cx - 15, groundY - Math.round(unit * 0.45), {});
+  // Zvířata za milníky
+  const hop = s.motion && t % 6 === 0 ? -1 : 0;
+  if (an.sova) drawSprite(ctx, SPRITES.sova, cx - 15, groundY - Math.round(treeH * 0.45), {});
+  if (an.liska) drawSprite(ctx, SPRITES.liska, cx - 34, groundY + 13 - SPRITES.liska.length + hop, {});
+  if (an.jelen) drawSprite(ctx, SPRITES.jelen, Math.round(W * 0.9) - 5, groundY + 12 - SPRITES.jelen.length, {});
+  if (an.medved) drawSprite(ctx, SPRITES.medved, Math.max(2, Math.round(W * 0.03)), groundY + 14 - SPRITES.medved.length, {});
+  if (an.havrani) {
+    drawSprite(ctx, SPRITES.havran, cx - 13, base - treeH - 3, {});
+    drawSprite(ctx, SPRITES.havran, cx + 7, base - treeH - 1 + hop, {});
+  }
+  if (an.orel) drawSprite(ctx, SPRITES.orel, cx - 4, base - Math.round(treeH * 1.05) - 6, {});
 
   // Mlha
   if (P.mist > 0) {
@@ -259,8 +337,8 @@ export function drawScene(ctx: Ctx, W: number, H: number, s: SceneState): SceneR
     ctx.fillRect(0, 0, W, H);
   }
 
-  // Světlušky (soumrak, noc, mimo zimu)
-  if (s.extras.fireflies !== false && (ph === 'noc' || ph === 'soumrak') && !winter) {
+  // Světlušky (za 25 h práce; soumrak a noc, v zimě až od úrovně Les)
+  if (an.svetlusky && (ph === 'noc' || ph === 'soumrak') && (!winter || s.extras.firefliesAllYear)) {
     const rf = rng(21);
     for (let i = 0; i < 16; i++) {
       const x = (rf() * W) | 0;

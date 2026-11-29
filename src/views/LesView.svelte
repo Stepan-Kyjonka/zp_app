@@ -13,6 +13,7 @@
   import { setChapterDone } from '../lib/xp';
   import ForecastCard from '../lib/ui/ForecastCard.svelte';
   import LevelCard from '../lib/ui/LevelCard.svelte';
+  import Ratatoskr from '../lib/forest/Ratatoskr.svelte';
 
   const snap = $derived($latestSnapshot);
   const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
@@ -29,6 +30,8 @@
   const today = $derived(progressSince($recentSnapshots ?? [], startOfDay(clock.now), cal));
   const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt.format(Math.abs(n));
 </script>
+
+<Ratatoskr />
 
 {#if !snap}
   <div class="grid">

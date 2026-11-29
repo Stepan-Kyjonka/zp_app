@@ -6,7 +6,8 @@
 import { liveQuery } from 'dexie';
 import { db } from './db';
 import { groveRows } from './groves';
-import { levelFor } from './levels';
+import { levelFor, LEVELS } from './levels';
+import { animals, plantForest } from './forest/plant';
 import { parseDay } from './missions/logic';
 import { allMissions, isSubmitted } from './missions/store';
 import { DEFAULT_CHARS_PER_PAGE, type Calibration } from './pages';
@@ -78,6 +79,23 @@ class Overview {
   /** Kořeny: hodiny a dny soustředěné práce (ze sezení) */
   roots = $derived(roots(data.sessions));
   hasDoc = $derived(!!data.snap);
+  sessions = $derived(data.sessions);
+  calibrated = $derived(!!data.cal.calibratedAt);
+  missions = $derived(data.missions);
+  /** Index úrovně (Semínko 0 … Prales 6, Yggdrasil 7) */
+  levelIdx = $derived(this.submitted ? LEVELS.length : LEVELS.findIndex((l) => l.name === this.level.level.name));
+  planted = $derived(plantForest(data.sessions, this.rows.map((r) => r.key), this.levelIdx));
+  animals = $derived(
+    animals({
+      totalMinutes: data.sessions.reduce((a, s) => a + s.focusMinutes, 0),
+      sessions: data.sessions,
+      rows: this.rows,
+      progress: this.progress.total,
+      references: data.snap?.stats.references ?? 0,
+      missions: data.missions,
+      submitted: this.submitted,
+    }),
+  );
   /** XP už jsou načtená z databáze (aby start nevypadal jako postup o úroveň) */
   ready = $derived(data.xpLoaded);
 

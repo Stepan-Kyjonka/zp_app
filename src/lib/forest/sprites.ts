@@ -6,7 +6,7 @@
 import type { Season } from '../time';
 import type { TreeKind } from '../types';
 
-export type SpriteKind = TreeKind | 'veverka' | 'sova' | 'jelen' | 'havran';
+export type SpriteKind = TreeKind | 'veverka' | 'sova' | 'jelen' | 'havran' | 'liska' | 'medved' | 'orel';
 
 export const SPRITES: Record<SpriteKind, string[]> = {
   smrk: [
@@ -89,11 +89,31 @@ export const SPRITES: Record<SpriteKind, string[]> = {
     '...H.H.H.H.',
   ],
   havran: ['..KK...', '.KKKKy.', 'KKKKK..', '.KKKK..', '..K.K..'],
+  // Liška z boku (hlavou doleva), ocas s bílou špičkou
+  liska: [
+    '.F.F.......',
+    '.FFF.......',
+    'KFwF....FF.',
+    '..FFFFFFFFw',
+    '..FFFFFFF..',
+    '..K.K..K.K.',
+  ],
+  medved: [
+    '.mM........',
+    'MMMM..MMMM.',
+    'KMMMMMMMMMM',
+    '.MMMMMMMMMM',
+    '.MMMMMMMMMM',
+    '.MM..M..MM.',
+  ],
+  // Orel s roztaženými křídly (pohled zepředu)
+  orel: ['....Wy...', 'EE.EWE.EE', 'EEEEEEEEE', '..EEEEE..', '...y.y...'],
 };
 
 export const FIXED: Record<string, string> = {
   T: '#5a3b22', W: '#efeee6', K: '#2a2a2a', O: '#c46a2c', o: '#e8a060',
   B: '#7a5a3a', b: '#5a4028', Y: '#f4d03a', n: '#e0a040', A: '#c49a6c', H: '#a0643a', y: '#e0b23a',
+  F: '#d2691e', w: '#f4efe4', M: '#5c3d26', m: '#7a5236', E: '#4a3a2a',
 };
 export const SNOW = '#f4f7fb';
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   /** Sezení: časovač bloků 50/10, druh práce, kapitola, dnešní souhrn a historie. */
   import { chapterOptions } from '../lib/groves';
+  import { SIZE_GENITIVE, SIZE_LABEL, treeSize } from '../lib/forest/plant';
   import { clock } from '../lib/settings.svelte';
   import GrowingTree from '../lib/session/GrowingTree.svelte';
   import { addManual, deleteSession, recentSessions, todaySummary } from '../lib/session/store';
@@ -43,6 +44,19 @@
     return WORK_KINDS.filter((k) => km[k.id]).map((k) => ({ ...k, minutes: km[k.id]! }));
   });
   const todayTotal = $derived(today.minutes + runningMin);
+
+  // Strom aktuálního sezení (poslední dnešní) a kolik chybí do další velikosti
+  const THRESH = [60, 180, 300];
+  const sessionTreeInfo = $derived.by(() => {
+    const last = sessions[0];
+    const from = new Date(clock.now).setHours(0, 0, 0, 0);
+    const base = last && (last.endedAt ?? last.startedAt) >= from ? last.focusMinutes : 0;
+    const min = base + runningMin;
+    if (!min) return null;
+    const size = treeSize(min);
+    const next = THRESH[size];
+    return { label: SIZE_LABEL[size], nextLabel: next ? SIZE_GENITIVE[size + 1] : null, missing: next ? next - min : 0 };
+  });
 
   const statusText = $derived(
     s.phase === 'focus'
@@ -185,6 +199,12 @@
     {:else}
       <p class="small muted">Zatím nic. První blok zasadí první strom.</p>
     {/if}
+    {#if sessionTreeInfo}
+      <p class="small tree-info">
+        Sezení zatím zasadí: <b>{sessionTreeInfo.label}</b>
+        {#if sessionTreeInfo.nextLabel}<span class="muted"> · do {sessionTreeInfo.nextLabel} chybí {T.durationText(sessionTreeInfo.missing)}</span>{/if}
+      </p>
+    {/if}
     {#if today.sessions && s.phase !== 'focus'}
       <button class="btn ghost small-btn" onclick={endSession} title="Další blok založí nové sezení (nový strom)">Ukončit sezení</button>
     {/if}
@@ -317,6 +337,7 @@
   .legend li, .kind { display: inline-flex; align-items: center; gap: 6px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
   .small-btn { padding: 8px 12px; font-size: 0.85rem; }
+  .tree-info { margin: 0 0 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 6px; }
   th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 0.76rem; padding: 4px 6px; border-bottom: 1px solid var(--grid); }
   td { padding: 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }

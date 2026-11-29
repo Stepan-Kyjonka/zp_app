@@ -5,14 +5,14 @@
    */
   import { onMount, untrack } from 'svelte';
   import { currentPhase, currentSeason, motionOn } from '../settings.svelte';
-  import { drawScene, type GroveState, type SceneResult } from './scene';
+  import { drawScene, type GroveState, type SceneResult, type SceneState } from './scene';
 
   interface Props {
     groves: GroveState[];
     progress: number;
-    owl?: boolean;
+    extras?: SceneState['extras'];
   }
-  let { groves, progress, owl = false }: Props = $props();
+  let { groves, progress, extras = {} }: Props = $props();
 
   let canvas: HTMLCanvasElement;
   let result = $state<SceneResult>({ labels: [], groundPct: 80, ground: '#4a7a3c' });
@@ -41,7 +41,7 @@
       progress,
       tick,
       motion: motionOn(),
-      extras: { owl },
+      extras,
     });
     document.documentElement.style.setProperty('--ground', r.ground);
     // Popisky měnit jen při skutečné změně (ne každý snímek animace)
@@ -51,7 +51,7 @@
 
   // Překreslit při změně dat nebo nastavení
   $effect(() => {
-    void [groves, progress, owl, currentPhase(), currentSeason(), motionOn()];
+    void [groves, progress, extras, currentPhase(), currentSeason(), motionOn()];
     untrack(render);
   });
 
