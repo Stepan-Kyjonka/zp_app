@@ -138,6 +138,8 @@ export interface ChapterTarget {
   min: number;
   max: number;
   done: boolean;
+  /** Cíl upravil uživatel – výchozí plán ho pak nepřepíše */
+  custom?: boolean;
 }
 
 export interface KV {

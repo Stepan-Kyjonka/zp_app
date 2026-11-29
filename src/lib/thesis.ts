@@ -6,6 +6,7 @@ import { db, kvGet, kvSet } from './db';
 import { parseInWorker } from './docx/client';
 import { DEFAULT_CHARS_PER_PAGE, templatePages, type Calibration } from './pages';
 import type { ChapterTarget, DocStats, SectionStats, Snapshot } from './types';
+import { syncDocXp } from './xp';
 
 /** Cílový rozsah celé práce (strany šablony, Úvod–Závěr) */
 export interface ScopeTarget {
@@ -29,34 +30,73 @@ export const calibration = liveQuery(
 );
 export const scope = liveQuery(async () => (await kvGet<ScopeTarget>('scope')) ?? DEFAULT_SCOPE);
 
+/** Rozložení rozsahu z profilu projektu (stran šablony) */
+export const PROFILE_TARGETS: Record<string, [number, number]> = {
+  uvod: [4, 5],
+  k1: [13, 15],
+  k2: [8, 10],
+  k3: [12, 15],
+  k4: [10, 12],
+  zaver: [2, 2],
+};
+
 /**
- * Výchozí cíle kapitol, když je uživatel ještě nezadal:
- * Úvod 4–5, Závěr 2, zbytek rozsahu rovnoměrně mezi číslované kapitoly (±10 %).
+ * Výchozí cíle kapitol, když je uživatel ještě nezadal: plán z profilu projektu.
+ * Kapitoly navíc (k5…) dostanou rovnoměrný díl zbytku rozsahu (±10 %).
  */
 export function defaultTargets(sections: SectionStats[], total = DEFAULT_SCOPE.target): ChapterTarget[] {
-  const numbered = sections.filter((s) => /^k\d+$/.test(s.key));
-  const each = numbered.length ? (total - 4.5 - 2) / numbered.length : 0;
+  const planned = sections.filter((s) => PROFILE_TARGETS[s.key]);
+  const plannedMid = planned.reduce((a, s) => a + (PROFILE_TARGETS[s.key][0] + PROFILE_TARGETS[s.key][1]) / 2, 0);
+  const extra = sections.filter((s) => !PROFILE_TARGETS[s.key]);
+  const each = extra.length ? Math.max(2, (total - plannedMid) / extra.length) : 0;
   return sections.map((s) => {
-    if (s.key === 'uvod') return { key: s.key, title: s.title, min: 4, max: 5, done: false };
-    if (s.key === 'zaver') return { key: s.key, title: s.title, min: 2, max: 2, done: false };
+    const p = PROFILE_TARGETS[s.key];
+    if (p) return { key: s.key, title: s.title, min: p[0], max: p[1], done: false };
     return { key: s.key, title: s.title, min: Math.round(each * 0.9), max: Math.round(each * 1.1), done: false };
   });
 }
 
-/** Doplní chybějící kapitoly a aktualizuje názvy; uživatelem nastavené cíle nepřepisuje. */
+/**
+ * Doplní chybějící kapitoly a aktualizuje názvy. Cíle, které uživatel upravil (custom),
+ * nepřepisuje; ostatní srovná s výchozím plánem. Příznak „hotová“ zůstává.
+ */
 export async function syncChapters(stats: DocStats): Promise<void> {
   const scopeT = (await kvGet<ScopeTarget>('scope')) ?? DEFAULT_SCOPE;
   const defaults = defaultTargets(stats.sections, scopeT.target);
   await db.transaction('rw', db.chapters, async () => {
     for (const d of defaults) {
       const existing = await db.chapters.get(d.key);
-      if (existing) {
-        if (existing.title !== d.title) await db.chapters.update(d.key, { title: d.title });
-      } else {
+      if (!existing) {
         await db.chapters.add(d);
+        continue;
       }
+      const patch: Partial<ChapterTarget> = {};
+      if (existing.title !== d.title) patch.title = d.title;
+      if (!existing.custom && (existing.min !== d.min || existing.max !== d.max)) Object.assign(patch, { min: d.min, max: d.max });
+      if (Object.keys(patch).length) await db.chapters.update(d.key, patch);
     }
   });
+}
+
+/** Ruční úprava cíle kapitoly (Nastavení) */
+export async function setChapterTarget(key: string, min: number, max: number): Promise<void> {
+  if (!(min >= 0 && max >= min && max <= 100)) throw new Error('Cíl musí být 0–100 stran a minimum nejvýš maximum.');
+  await db.chapters.update(key, { min, max, custom: true });
+  await syncDocXp();
+}
+
+/** Vrátí cíle všech kapitol na výchozí plán z profilu. */
+export async function resetChapterTargets(): Promise<void> {
+  const latest = await db.snapshots.orderBy('takenAt').last();
+  await db.chapters.toCollection().modify((c) => {
+    delete c.custom;
+  });
+  if (latest) await syncChapters(latest.stats);
+}
+
+export async function saveScope(s: ScopeTarget): Promise<void> {
+  if (!(s.min > 0 && s.min <= s.target && s.target <= s.max && s.max <= 300)) throw new Error('Rozsah musí splňovat minimum ≤ cíl ≤ maximum.');
+  await kvSet('scope', s);
 }
 
 export interface IngestResult {
@@ -76,11 +116,13 @@ export async function ingestFile(file: File): Promise<IngestResult> {
     prev.stats.paragraphHashes.join() === stats.paragraphHashes.join();
   if (!same) snapshot.id = await db.snapshots.add(snapshot);
   await syncChapters(stats);
+  await syncDocXp();
   return { snapshot: same ? prev : snapshot, changed: !same };
 }
 
 export async function saveCalibration(cal: Calibration): Promise<void> {
   await kvSet('calibration', cal);
+  await syncDocXp();
 }
 
 /** Strany šablony celého těla */

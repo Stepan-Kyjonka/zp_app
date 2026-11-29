@@ -1,16 +1,16 @@
 <script lang="ts">
-  import { liveQuery } from 'dexie';
-  import { db } from './lib/db';
   import Forest from './lib/forest/Forest.svelte';
   import type { GroveState } from './lib/forest/scene';
   import Logo from './lib/ui/Logo.svelte';
-  import { levelFor } from './lib/levels';
+  import { FINAL_LEVEL, LEVELS } from './lib/levels';
   import { ROUTES, router } from './lib/router.svelte';
   import { applyUi, clock, ui } from './lib/settings.svelte';
   import { fmt } from './lib/time';
-  import { cappedPages, groveRows, toGroveStates } from './lib/groves';
-  import { DEFAULT_CHARS_PER_PAGE } from './lib/pages';
-  import { calibration, chapterTargets, DEFAULT_SCOPE, latestSnapshot, scope } from './lib/thesis';
+  import { toGroveStates } from './lib/groves';
+  import { chapterTargets } from './lib/thesis';
+  import { overview } from './lib/overview.svelte';
+  import { chime } from './lib/session/sound';
+  import { untrack } from 'svelte';
   import LesView from './views/LesView.svelte';
   import NastaveniView from './views/NastaveniView.svelte';
   import Placeholder from './views/Placeholder.svelte';
@@ -23,7 +23,7 @@
   import { clockText, remainingMs } from './lib/session/timer';
   import { shortName } from './lib/groves';
   import MiseView from './views/MiseView.svelte';
-  import { allMissions, ensureDefaultMissions, isSubmitted } from './lib/missions/store';
+  import { ensureDefaultMissions } from './lib/missions/store';
 
   onMount(() => {
     void restoreWatch();
@@ -49,7 +49,6 @@
     applyUi();
   });
 
-  const xpTotal = liveQuery(async () => (await db.xp.toArray()).reduce((s, e) => s + e.amount, 0));
   /** Prázdné háje podle šablony OPF, dokud není načtená diplomka */
   const DEFAULT_GROVES: GroveState[] = ['Úvod', 'Kap. 1', 'Kap. 2', 'Kap. 3', 'Kap. 4', 'Závěr'].map((name, i) => ({
     key: String(i),
@@ -57,15 +56,27 @@
     fill: 0,
     kinds: ['smrk'],
   }));
-  // Háje lesa podle poslední verze diplomky
-  const rows = $derived(groveRows($latestSnapshot, $chapterTargets ?? [], $calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE }));
-  const groves = $derived<GroveState[]>(rows.length ? toGroveStates(rows) : DEFAULT_GROVES);
-  const sc = $derived($scope ?? DEFAULT_SCOPE);
-  const forestProgress = $derived(
-    Math.min(1, cappedPages(rows) / sc.target),
-  );
+  // Háje lesa podle poslední verze diplomky, světový strom podle celkového progressu
+  const groves = $derived<GroveState[]>(overview.rows.length ? toGroveStates(overview.rows) : DEFAULT_GROVES);
+  const forestProgress = $derived(Math.min(1, overview.progress.total));
+  const lvl = $derived(overview.level);
 
-  let lvl = $derived(levelFor($xpTotal ?? 0, isSubmitted($allMissions ?? [])));
+  // Nová úroveň: oslava jen při postupu (pokles XP po smazání nic nehlásí)
+  const LEVEL_KEY = 'ygg.levelSeen';
+  let levelUp = $state<{ name: string; unlocks: string } | null>(null);
+  $effect(() => {
+    if (!overview.ready) return;
+    const name = lvl.level.name;
+    const idx = name === FINAL_LEVEL ? LEVELS.length : LEVELS.findIndex((l) => l.name === name);
+    const seen = Number(localStorage.getItem(LEVEL_KEY) ?? -1);
+    if (idx > seen) {
+      localStorage.setItem(LEVEL_KEY, String(idx));
+      if (seen >= 0) {
+        levelUp = { name, unlocks: lvl.level.unlocks };
+        if (untrack(() => ui.sound)) chime('milestone');
+      }
+    }
+  });
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -94,11 +105,20 @@
         <span class="small muted">{timer.s.phase === 'break' ? 'Pauza' : kindLabel(timer.s.kind)}</span>
       </a>
     {/if}
-    <div class="glass level" title="Další úroveň: {lvl.next?.name ?? '—'}">
+    <a class="glass level" href="#/les" title={lvl.next ? `Do úrovně ${lvl.next.name} chybí ${fmt.format(lvl.next.minXp - overview.xp)} XP` : lvl.level.name}>
       <span class="pixel">{lvl.level.name}</span>
-      <span class="small muted">{fmt.format($xpTotal ?? 0)} XP</span>
-    </div>
+      <span class="small muted">{fmt.format(overview.xp)} XP</span>
+      {#if lvl.next}<span class="lvbar" aria-hidden="true"><i style:width="{lvl.toNext * 100}%"></i></span>{/if}
+    </a>
   </header>
+
+  {#if levelUp}
+    <div class="glass toast" role="status">
+      <span class="pixel big">Nová úroveň: {levelUp.name}</span>
+      <span class="small">Odemyká: {levelUp.unlocks}</span>
+      <button class="btn ghost small-btn" onclick={() => (levelUp = null)}>Super</button>
+    </div>
+  {/if}
 
   <main class:home={router.route === 'les'}>
     {#if router.route === 'les'}
@@ -160,11 +180,50 @@
     color: var(--surface);
   }
   .level {
-    padding: 6px 14px;
+    padding: 6px 14px 8px;
     border-radius: 999px;
     display: flex;
     gap: 8px;
     align-items: baseline;
+    color: var(--ink-1);
+    text-decoration: none;
+    overflow: hidden;
+  }
+  .lvbar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .lvbar i {
+    display: block;
+    height: 100%;
+    background: var(--cat-psani);
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    top: 74px;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    padding: 16px 22px;
+    max-width: min(92vw, 420px);
+  }
+  .toast .big {
+    font-size: 1.3rem;
+  }
+  .small-btn {
+    padding: 7px 14px;
+    font-size: 0.85rem;
   }
   .pill {
     padding: 6px 14px;

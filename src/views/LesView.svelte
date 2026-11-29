@@ -9,6 +9,10 @@
   import { progressSince, startOfDay } from '../lib/diff';
   import { clock } from '../lib/settings.svelte';
   import NextMissions from '../lib/missions/NextMissions.svelte';
+  import { overview } from '../lib/overview.svelte';
+  import { setChapterDone } from '../lib/xp';
+  import ForecastCard from '../lib/ui/ForecastCard.svelte';
+  import LevelCard from '../lib/ui/LevelCard.svelte';
 
   const snap = $derived($latestSnapshot);
   const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
@@ -17,6 +21,8 @@
   const pages = $derived(snap ? bodyPages(snap.stats, cal) : 0);
   // Rozsah k cíli; přerostlá kapitola se počítá jen do horní hranice plánu
   const pct = $derived(Math.min(100, Math.round((cappedPages(rows) / sc.target) * 100)));
+  const op = $derived(overview.progress);
+  const total = $derived(Math.round(op.total * 100));
   const scaleMax = $derived(Math.max(22, ...rows.map((r) => Math.max(r.pages, r.max))));
   const overRows = $derived(rows.filter((r) => r.over));
   const loadedAt = $derived(snap ? new Date(snap.takenAt).toLocaleString('cs-CZ') : '');
@@ -39,15 +45,23 @@
     <article class="glass c-next" aria-labelledby="n-title">
       <NextMissions />
     </article>
+    <article class="glass c-level" aria-labelledby="l-title">
+      <LevelCard />
+    </article>
   </div>
 {:else}
   <div class="grid">
     <article class="glass c-progress" aria-labelledby="p-title">
-      <div class="label" id="p-title">Rozsah těla práce (Úvod–Závěr)</div>
-      <div class="hero">{pct} %</div>
-      <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct} aria-label="Rozsah {pct} procent cíle">
-        <i style:width="{pct}%"></i>
+      <div class="label" id="p-title">Cesta k odevzdání</div>
+      <div class="hero">{total} %</div>
+      <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={total} aria-label="Celkem {total} procent cesty k odevzdání">
+        <i style:width="{total}%"></i>
       </div>
+      <ul class="parts small">
+        <li><span>Rozsah těla <span class="muted">· 60 %</span></span><span class="pm" aria-hidden="true"><i style:width="{pct}%"></i></span><b>{fmt.format(Math.round(op.pages.value * 10) / 10)} / {sc.target} str.</b></li>
+        <li><span>Hotové kapitoly <span class="muted">· 25 %</span></span><span class="pm" aria-hidden="true"><i style:width="{op.chapters.share * 100}%"></i></span><b>{op.chapters.done} z {op.chapters.count}</b></li>
+        <li><span>Milníky <span class="muted">· 15 %</span></span><span class="pm" aria-hidden="true"><i style:width="{op.milestones.share * 100}%"></i></span><b>{op.milestones.done} z {op.milestones.count}</b></li>
+      </ul>
       <div class="tiles">
         <div><div class="label">Strany šablony</div><div class="v">{fmt.format(pages)} / {sc.target}</div><div class="d">rozmezí {sc.min}–{sc.max}{cal.calibratedAt ? '' : ' · odhad'}</div></div>
         <div><div class="label">Normostrany</div><div class="v">{fmt.format(normPages(snap.stats.body.chars))}</div><div class="d">1 800 znaků</div></div>
@@ -65,7 +79,13 @@
     <article class="glass c-groves" aria-labelledby="g-title">
       <div class="label" id="g-title">Háje = kapitoly (strany šablony vs. plán)</div>
       {#each rows as r (r.key)}
-        <div class="grove">
+        <div class="grove" class:done={r.done}>
+          <button
+            class="gcheck"
+            aria-pressed={r.done}
+            aria-label={r.done ? `${r.name} je hotová, klikni pro vrácení` : `Označit ${r.name} jako hotovou (+300 XP)`}
+            title={r.done ? 'Hotová · klikni pro vrácení' : 'Označit jako hotovou (+300 XP)'}
+            onclick={() => setChapterDone(r.key, !r.done)}>{r.done ? '✓' : ''}</button>
           <span title={r.title}>{r.name}</span>
           <span class="bar" role="meter" aria-label="{r.name}: {fmt.format(r.pages)} stran z plánu {r.min}–{r.max}" aria-valuemin="0" aria-valuemax={r.max} aria-valuenow={Math.round(r.pages * 10) / 10}>
             <i style:width="{Math.min(100, (r.pages / scaleMax) * 100)}%"></i>
@@ -83,8 +103,16 @@
       {/if}
     </article>
 
+    <article class="glass c-forecast" aria-labelledby="f-title">
+      <ForecastCard />
+    </article>
+
     <article class="glass c-next" aria-labelledby="n-title">
       <NextMissions />
+    </article>
+
+    <article class="glass c-level" aria-labelledby="l-title">
+      <LevelCard />
     </article>
 
     <article class="glass c-doc" aria-labelledby="d-title">
@@ -121,11 +149,39 @@
   }
   .c-progress { grid-column: span 5 !important; }
   .c-groves { grid-column: span 7 !important; }
-  .c-next, .c-doc, .c-cal { grid-column: span 4 !important; }
-  .c-welcome { grid-column: span 8 !important; }
+  .grid > article { min-width: 0; }
+  .c-forecast, .c-next, .c-level { grid-column: span 4 !important; }
+  .c-doc, .c-cal { grid-column: span 6 !important; }
+  .c-welcome { grid-column: span 6 !important; }
+  .c-welcome ~ .c-next, .c-welcome ~ .c-level { grid-column: span 3 !important; }
   @media (max-width: 900px) {
-    .c-progress, .c-groves, .c-next, .c-doc, .c-cal, .c-welcome { grid-column: span 12 !important; }
+    .c-progress, .c-groves, .c-doc, .c-cal, .c-welcome { grid-column: span 12 !important; }
+    .c-forecast, .c-next, .c-level, .c-welcome ~ .c-next, .c-welcome ~ .c-level { grid-column: span 6 !important; }
   }
+  @media (max-width: 640px) {
+    .c-forecast, .c-next, .c-level, .c-welcome ~ .c-next, .c-welcome ~ .c-level { grid-column: span 12 !important; }
+  }
+  .parts { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 5px; }
+  .parts li { display: grid; grid-template-columns: 1fr 70px auto; gap: 10px; align-items: center; }
+  .parts b { font-variant-numeric: tabular-nums; text-align: right; min-width: 88px; }
+  .pm { height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
+  .pm i { display: block; height: 100%; background: var(--cat-psani); border-radius: 999px; }
+  .gcheck {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    border: 2px solid var(--ink-3);
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+  }
+  .gcheck[aria-pressed='true'] { background: var(--moss-500); border-color: var(--moss-500); color: #fff; }
+  .gcheck:hover { border-color: var(--moss-500); }
   .hero {
     font-size: 3.4rem;
     font-weight: 600;
@@ -143,7 +199,7 @@
   .tiles .d { font-size: 0.74rem; color: var(--ink-3); }
   .grove {
     display: grid;
-    grid-template-columns: 70px 1fr 110px;
+    grid-template-columns: 20px 62px 1fr 110px;
     gap: 10px;
     align-items: center;
     padding: 6px 0;
