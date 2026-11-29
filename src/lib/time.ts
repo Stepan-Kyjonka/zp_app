@@ -61,3 +61,12 @@ export function daysBetween(a: Date, b: Date): number {
 /** České formátování čísel (desetinná čárka, mezera mezi tisíci). */
 export const fmt = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 });
 export const fmtDate = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
+
+/** České tvary podle čísla: plural(1,'obrázek','obrázky','obrázků') */
+export function plural(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(n);
+  if (!Number.isInteger(abs)) return few; // 2,5 strany
+  if (abs === 1) return one;
+  if (abs >= 2 && abs <= 4) return few;
+  return many;
+}

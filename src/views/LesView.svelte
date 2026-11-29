@@ -1,36 +1,110 @@
 <script lang="ts">
-  /** Domovská obrazovka: celkový progress a háje. Data doplní další kroky MVP. */
+  /** Domovská obrazovka: progress, háje kapitol, stav dokumentu a kalibrace. */
+  import { cappedPages, groveRows } from '../lib/groves';
+  import { DEFAULT_CHARS_PER_PAGE, normPages } from '../lib/pages';
+  import { bodyPages, calibration, chapterTargets, DEFAULT_SCOPE, latestSnapshot, scope } from '../lib/thesis';
+  import { fmt, plural } from '../lib/time';
+  import Calibration from '../lib/ui/Calibration.svelte';
+  import ConnectThesis from '../lib/ui/ConnectThesis.svelte';
+
+  const snap = $derived($latestSnapshot);
+  const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
+  const sc = $derived($scope ?? DEFAULT_SCOPE);
+  const rows = $derived(groveRows(snap, $chapterTargets ?? [], cal));
+  const pages = $derived(snap ? bodyPages(snap.stats, cal) : 0);
+  // Rozsah k cíli; přerostlá kapitola se počítá jen do horní hranice plánu
+  const pct = $derived(Math.min(100, Math.round((cappedPages(rows) / sc.target) * 100)));
+  const scaleMax = $derived(Math.max(22, ...rows.map((r) => Math.max(r.pages, r.max))));
+  const overRows = $derived(rows.filter((r) => r.over));
+  const loadedAt = $derived(snap ? new Date(snap.takenAt).toLocaleString('cs-CZ') : '');
 </script>
 
-<div class="grid">
-  <article class="glass progress" aria-labelledby="p-title">
-    <div class="label" id="p-title">Celkový progress k odevzdání</div>
-    <div class="hero">0 %</div>
-    <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progress 0 procent">
-      <i style="width:0%"></i>
-    </div>
-    <p class="small muted">Připoj svou diplomku a les začne růst podle skutečného textu.</p>
-    <button class="btn" disabled title="Připravuje se">Připojit diplomku (.docx)</button>
-  </article>
-  <article class="glass">
-    <div class="label">Vítej v lese</div>
-    <p>
-      Každé sezení zasadí strom, každá kapitola je háj a uprostřed roste Yggdrasil. Data zůstávají jen v tomhle
-      prohlížeči.
-    </p>
-  </article>
-</div>
+{#if !snap}
+  <div class="grid">
+    <article class="glass" aria-labelledby="w-title">
+      <div class="label" id="w-title">Vítej v lese</div>
+      <p>
+        Každé sezení zasadí strom, každá kapitola je háj a uprostřed roste Yggdrasil. Připoj svou diplomku a les začne
+        růst podle skutečného textu.
+      </p>
+      <ConnectThesis />
+      <p class="small muted">Z dokumentu se ukládají jen čísla, nadpisy a otisky odstavců. Text práce zůstává jen ve Wordu.</p>
+    </article>
+  </div>
+{:else}
+  <div class="grid">
+    <article class="glass c-progress" aria-labelledby="p-title">
+      <div class="label" id="p-title">Rozsah těla práce (Úvod–Závěr)</div>
+      <div class="hero">{pct} %</div>
+      <div class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct} aria-label="Rozsah {pct} procent cíle">
+        <i style:width="{pct}%"></i>
+      </div>
+      <div class="tiles">
+        <div><div class="label">Strany šablony</div><div class="v">{fmt.format(pages)} / {sc.target}</div><div class="d">rozmezí {sc.min}–{sc.max}{cal.calibratedAt ? '' : ' · odhad'}</div></div>
+        <div><div class="label">Normostrany</div><div class="v">{fmt.format(normPages(snap.stats.body.chars))}</div><div class="d">1 800 znaků</div></div>
+        <div><div class="label">Slova</div><div class="v">{fmt.format(snap.stats.body.words)}</div><div class="d">bez tabulek</div></div>
+        <div><div class="label">Citace v textu</div><div class="v">{fmt.format(snap.stats.body.citations)}</div><div class="d">{snap.stats.references} v literatuře</div></div>
+      </div>
+    </article>
+
+    <article class="glass c-groves" aria-labelledby="g-title">
+      <div class="label" id="g-title">Háje = kapitoly (strany šablony vs. plán)</div>
+      {#each rows as r (r.key)}
+        <div class="grove">
+          <span title={r.title}>{r.name}</span>
+          <span class="bar" role="meter" aria-label="{r.name}: {fmt.format(r.pages)} stran z plánu {r.min}–{r.max}" aria-valuemin="0" aria-valuemax={r.max} aria-valuenow={Math.round(r.pages * 10) / 10}>
+            <i style:width="{Math.min(100, (r.pages / scaleMax) * 100)}%"></i>
+            {#if r.max > 0}<span class="zone" style:left="{(r.min / scaleMax) * 100}%" style:width="{Math.max(0.8, ((r.max - r.min) / scaleMax) * 100)}%"></span>{/if}
+          </span>
+          <span class="num">{fmt.format(r.pages)} / {r.min}–{r.max}{r.over ? ' ▲' : ''}</span>
+        </div>
+      {/each}
+      {#if overRows.length}
+        <p class="note">
+          <b>Ratatoskr:</b>
+          {#each overRows as r, i (r.key)}{i ? ', ' : ''}{r.name} má asi {Math.round(r.pages)} {plural(Math.round(r.pages), 'stranu', 'strany', 'stran')} (plán {r.min}–{r.max}){/each}.
+          Do rozsahu se počítá jen do horní hranice. Nic se neděje, jen ať o tom víš, až budeš krátit.
+        </p>
+      {/if}
+    </article>
+
+    <article class="glass c-doc" aria-labelledby="d-title">
+      <div class="label" id="d-title">Dokument</div>
+      <p class="file"><b>{snap.fileName}</b><br /><span class="small muted">načteno {loadedAt}</span></p>
+      <ul class="small facts">
+        <li>
+          {snap.stats.body.figures} {plural(snap.stats.body.figures, 'obrázek', 'obrázky', 'obrázků')},
+          {snap.stats.body.tables} {plural(snap.stats.body.tables, 'tabulka', 'tabulky', 'tabulek')},
+          {snap.stats.body.footnotes} {plural(snap.stats.body.footnotes, 'poznámka', 'poznámky', 'poznámek')} pod čarou
+        </li>
+        <li>{snap.stats.appendices} {plural(snap.stats.appendices, 'příloha', 'přílohy', 'příloh')} (do rozsahu se nepočítají)</li>
+        {#if snap.stats.wordApp.pages}<li>Word udává {snap.stats.wordApp.pages} stran celého dokumentu</li>{/if}
+      </ul>
+      {#each snap.stats.warnings as w}<p class="small warn" role="status">⚠ {w}</p>{/each}
+      <ConnectThesis label="Načíst znovu" ghost />
+    </article>
+
+    <article class="glass c-cal" aria-labelledby="c-title">
+      <div class="label" id="c-title">Kalibrace stran</div>
+      <Calibration body={snap.stats.body} current={cal} />
+    </article>
+  </div>
+{/if}
 
 <style>
   .grid {
     display: grid;
     gap: 14px;
-    grid-template-columns: 5fr 7fr;
+    grid-template-columns: repeat(12, 1fr);
   }
-  @media (max-width: 860px) {
-    .grid {
-      grid-template-columns: 1fr;
-    }
+  .grid > article {
+    grid-column: span 12;
+  }
+  .c-progress { grid-column: span 5 !important; }
+  .c-groves { grid-column: span 7 !important; }
+  .c-doc, .c-cal { grid-column: span 6 !important; }
+  @media (max-width: 900px) {
+    .c-progress, .c-groves, .c-doc, .c-cal { grid-column: span 12 !important; }
   }
   .hero {
     font-size: 3.4rem;
@@ -39,7 +113,57 @@
     line-height: 1;
     margin: 6px 0 10px;
   }
-  .progress p {
-    margin: 12px 0;
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-top: 14px;
   }
+  .tiles .v { font-size: 1.3rem; font-weight: 600; }
+  .tiles .d { font-size: 0.74rem; color: var(--ink-3); }
+  .grove {
+    display: grid;
+    grid-template-columns: 70px 1fr 110px;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 0;
+    font-size: 0.86rem;
+  }
+  .bar {
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--track);
+  }
+  .bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: var(--cat-psani);
+  }
+  .bar .zone {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    border-left: 1px solid var(--ink-3);
+    border-right: 1px solid var(--ink-3);
+  }
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+  }
+  .note {
+    margin: 10px 0 0;
+    font-size: 0.84rem;
+    color: var(--ink-2);
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+  :global(:root[data-mode='dark']) .note { background: rgba(255, 255, 255, 0.05); }
+  .file { margin: 6px 0; }
+  .facts { margin: 6px 0 12px; padding-left: 18px; color: var(--ink-2); }
+  .warn { color: var(--ink-1); font-weight: 500; }
+  article p { margin: 8px 0; }
 </style>

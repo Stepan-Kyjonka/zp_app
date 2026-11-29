@@ -43,3 +43,12 @@ describe('úrovně', () => {
     expect(levelFor(100, true).level.name).toBe('Yggdrasil');
   });
 });
+
+describe('české tvary', () => {
+  it('skloňuje podle čísla', async () => {
+    const { plural } = await import('./time');
+    expect([0, 1, 2, 4, 5, 11, 2.5].map((n) => plural(n, 'obrázek', 'obrázky', 'obrázků'))).toEqual([
+      'obrázků', 'obrázek', 'obrázky', 'obrázky', 'obrázků', 'obrázků', 'obrázky',
+    ]);
+  });
+});

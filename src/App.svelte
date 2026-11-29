@@ -8,6 +8,9 @@
   import { ROUTES, router } from './lib/router.svelte';
   import { applyUi, clock, ui } from './lib/settings.svelte';
   import { fmt } from './lib/time';
+  import { cappedPages, groveRows, toGroveStates } from './lib/groves';
+  import { DEFAULT_CHARS_PER_PAGE } from './lib/pages';
+  import { calibration, chapterTargets, DEFAULT_SCOPE, latestSnapshot, scope } from './lib/thesis';
   import LesView from './views/LesView.svelte';
   import NastaveniView from './views/NastaveniView.svelte';
   import Placeholder from './views/Placeholder.svelte';
@@ -19,27 +22,25 @@
   });
 
   const xpTotal = liveQuery(async () => (await db.xp.toArray()).reduce((s, e) => s + e.amount, 0));
-  const chapters = liveQuery(() => db.chapters.toArray());
-
-  /** Výchozí háje podle šablony OPF, dokud není načtená diplomka */
-  const DEFAULT_GROVES: GroveState[] = [
-    { key: 'uvod', name: 'Úvod', fill: 0, kinds: ['smrk', 'kaprad'] },
-    { key: 'k1', name: 'Kap. 1', fill: 0, kinds: ['smrk', 'dub', 'briza'] },
-    { key: 'k2', name: 'Kap. 2', fill: 0, kinds: ['dub', 'smrk'] },
-    { key: 'k3', name: 'Kap. 3', fill: 0, kinds: ['jerab', 'smrk', 'briza'] },
-    { key: 'k4', name: 'Kap. 4', fill: 0, kinds: ['dub', 'jerab'] },
-    { key: 'zaver', name: 'Závěr', fill: 0, kinds: ['briza', 'kaprad'] },
-  ];
-
-  let groves = $derived<GroveState[]>(
-    $chapters?.length
-      ? $chapters.map((c, i) => ({ key: c.key, name: c.title, fill: 0, kinds: DEFAULT_GROVES[i % 6].kinds }))
-      : DEFAULT_GROVES,
+  /** Prázdné háje podle šablony OPF, dokud není načtená diplomka */
+  const DEFAULT_GROVES: GroveState[] = ['Úvod', 'Kap. 1', 'Kap. 2', 'Kap. 3', 'Kap. 4', 'Závěr'].map((name, i) => ({
+    key: String(i),
+    name,
+    fill: 0,
+    kinds: ['smrk'],
+  }));
+  // Háje lesa podle poslední verze diplomky
+  const rows = $derived(groveRows($latestSnapshot, $chapterTargets ?? [], $calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE }));
+  const groves = $derived<GroveState[]>(rows.length ? toGroveStates(rows) : DEFAULT_GROVES);
+  const sc = $derived($scope ?? DEFAULT_SCOPE);
+  const forestProgress = $derived(
+    Math.min(1, cappedPages(rows) / sc.target),
   );
+
   let lvl = $derived(levelFor($xpTotal ?? 0));
 </script>
 
-<Forest {groves} progress={0} />
+<Forest {groves} progress={forestProgress} />
 
 <div class="shell">
   <header>
@@ -127,7 +128,7 @@
   }
   /* Na domovské obrazovce nechat les volně viditelný */
   main.home {
-    margin-top: calc(var(--forest-h) - 150px);
+    margin-top: calc(var(--forest-h) - 100px);
   }
   .nav-bottom {
     display: none;
@@ -160,9 +161,6 @@
     .nav-bottom a[aria-current='page'] {
       background: var(--ink-1);
       color: var(--surface);
-    }
-    main.home {
-      margin-top: calc(var(--forest-h) - 120px);
     }
   }
 </style>
