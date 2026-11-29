@@ -51,6 +51,7 @@ V Chrome nebo Edge otevři adresu appky a v adresním řádku klikni na ikonu **
 - Ratatoskr připomene zálohu, když je starší než 7 dní. Nastavení ukáže, jestli je úložiště trvalé.
 - **Obnovit ze zálohy** nahradí všechna data v appce. Hodí se při přechodu na jiný počítač nebo prohlížeč.
 - Zálohu nedávej do veřejného repozitáře ani na veřejný disk.
+- **Historie před Yggdrasilem:** *Nastavení → Přidat historii…* přidá sezení a záznamy AI z doby před používáním appky (soubor historie .json). Nic nesmaže a jde vrátit tlačítkem *Vrátit import*.
 
 ## Kontext pro Clauda
 

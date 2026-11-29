@@ -103,9 +103,10 @@ class Overview {
     const now = clock.now;
     const snaps = [...data.windowSnaps].sort((a, b) => a.takenAt - b.takenAt);
     const windowFrom = now.getTime() - WINDOW_DAYS * DAY;
-    const firstSession = Math.min(...data.sessions.map((s) => s.startedAt), Infinity);
-    const firstData = Math.min(snaps[0]?.takenAt ?? Infinity, firstSession);
-    const start = Math.max(windowFrom, Number.isFinite(firstData) ? firstData : now.getTime());
+    // Tempo = přírůstek stran, proto se pracovní dny počítají až od první uložené verze
+    // dokumentu (historie sezení z doby před připojením diplomky by tempo zkreslila na nulu)
+    const firstSnap = snaps[0]?.takenAt ?? now.getTime();
+    const start = Math.max(windowFrom, firstSnap);
     // Výchozí bod: poslední snapshot do začátku okna, jinak první v okně
     const base = [...snaps].reverse().find((s) => s.takenAt <= start) ?? snaps[0];
     const pagesNow = data.snap ? snapshotPages(data.snap, data.targets, data.cal) : 0;
