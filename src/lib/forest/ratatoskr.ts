@@ -35,7 +35,7 @@ export const TIPS: string[] = [
   'Malá výzva: doplň stranu u 3 přímých citací.',
   'Přepiš jeden odstavec, který ti nedává smysl. I přepis je plnohodnotná práce.',
   'Zkontroluj 5 položek literatury podle APA 7.',
-  'Napiš jeden odstavec, který propojí teorii s praxí Gimmexinu.',
+  'Napiš jeden odstavec, který propojí teorii s praxí vybrané firmy.',
   'Parafráze výstupu AI je podle MPR 4/2026 úroveň 3. Vlastní formulace jsou vlastní kořeny.',
   'Korektura a krácení nepřidají strany, ale každý upravený odstavec dá +2 XP.',
   'Dva bloky bez přerušení jsou dobrý den. Víc je bonus, ne povinnost.',
