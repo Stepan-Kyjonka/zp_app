@@ -8,6 +8,7 @@
   import WatchPanel from '../lib/ui/WatchPanel.svelte';
   import { progressSince, startOfDay } from '../lib/diff';
   import { clock } from '../lib/settings.svelte';
+  import NextMissions from '../lib/missions/NextMissions.svelte';
 
   const snap = $derived($latestSnapshot);
   const cal = $derived($calibration ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE });
@@ -25,7 +26,7 @@
 
 {#if !snap}
   <div class="grid">
-    <article class="glass" aria-labelledby="w-title">
+    <article class="glass c-welcome" aria-labelledby="w-title">
       <div class="label" id="w-title">Vítej v lese</div>
       <p>
         Každé sezení zasadí strom, každá kapitola je háj a uprostřed roste Yggdrasil. Připoj svou diplomku a les začne
@@ -34,6 +35,9 @@
       <WatchPanel />
       <p class="small muted">Z dokumentu se ukládají jen čísla, nadpisy a otisky odstavců. Text práce zůstává jen ve Wordu.</p>
       <p class="small muted">Nebo soubor přetáhni kamkoli do okna.</p>
+    </article>
+    <article class="glass c-next" aria-labelledby="n-title">
+      <NextMissions />
     </article>
   </div>
 {:else}
@@ -79,6 +83,10 @@
       {/if}
     </article>
 
+    <article class="glass c-next" aria-labelledby="n-title">
+      <NextMissions />
+    </article>
+
     <article class="glass c-doc" aria-labelledby="d-title">
       <div class="label" id="d-title">Dokument</div>
       <p class="file"><b>{snap.fileName}</b><br /><span class="small muted">načteno {loadedAt}</span></p>
@@ -113,9 +121,10 @@
   }
   .c-progress { grid-column: span 5 !important; }
   .c-groves { grid-column: span 7 !important; }
-  .c-doc, .c-cal { grid-column: span 6 !important; }
+  .c-next, .c-doc, .c-cal { grid-column: span 4 !important; }
+  .c-welcome { grid-column: span 8 !important; }
   @media (max-width: 900px) {
-    .c-progress, .c-groves, .c-doc, .c-cal { grid-column: span 12 !important; }
+    .c-progress, .c-groves, .c-next, .c-doc, .c-cal, .c-welcome { grid-column: span 12 !important; }
   }
   .hero {
     font-size: 3.4rem;

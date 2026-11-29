@@ -14,10 +14,10 @@ export function unlockAudio(): void {
 }
 
 /** Dva tóny dolů = konec bloku, dva nahoru = konec pauzy */
-export function chime(kind: 'focus-end' | 'break-end'): void {
+export function chime(kind: 'focus-end' | 'break-end' | 'milestone'): void {
   if (!ctx) unlockAudio();
   if (!ctx) return;
-  const notes = kind === 'focus-end' ? [784, 587.33] : [587.33, 784];
+  const notes = kind === 'focus-end' ? [784, 587.33] : kind === 'break-end' ? [587.33, 784] : [523.25, 659.25, 783.99];
   const t0 = ctx.currentTime + 0.02;
   notes.forEach((f, i) => {
     const t = t0 + i * 0.28;

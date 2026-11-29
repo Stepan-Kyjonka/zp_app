@@ -1,6 +1,6 @@
 <script lang="ts">
   /** Sezení: časovač bloků 50/10, druh práce, kapitola, dnešní souhrn a historie. */
-  import { shortName } from '../lib/groves';
+  import { chapterOptions } from '../lib/groves';
   import { clock } from '../lib/settings.svelte';
   import GrowingTree from '../lib/session/GrowingTree.svelte';
   import { addManual, deleteSession, recentSessions, todaySummary } from '../lib/session/store';
@@ -31,13 +31,8 @@
   const stage = $derived(T.treeStage(s, timer.now));
   const runningMin = $derived(s.phase === 'focus' ? Math.floor(T.elapsedMs(s, timer.now) / 60_000) : 0);
 
-  const ORDER = (k: string) => (k === 'uvod' ? 0 : k === 'zaver' ? 99 : Number(k.slice(1)) || 50);
-  const chapters = $derived([...($chapterTargets ?? [])].sort((a, b) => ORDER(a.key) - ORDER(b.key)));
-  const chapterName = (key?: string) => {
-    if (!key) return '';
-    const c = chapters.find((x) => x.key === key);
-    return c ? shortName(c.key, c.title) : '';
-  };
+  const chapters = $derived(chapterOptions($chapterTargets ?? []));
+  const chapterName = (key?: string) => chapters.find((x) => x.key === key)?.name ?? '';
 
   const sessions = $derived($recentSessions ?? []);
   const today = $derived(todaySummary(sessions, clock.now));
@@ -138,7 +133,7 @@
       <label class="label" for="chap">Kapitola</label>
       <select id="chap" value={s.chapterKey ?? ''} onchange={(e) => chooseChapter(e.currentTarget.value)}>
         <option value="">Bez kapitoly</option>
-        {#each chapters as c (c.key)}<option value={c.key}>{shortName(c.key, c.title)} · {c.title}</option>{/each}
+        {#each chapters as c (c.key)}<option value={c.key}>{c.name} · {c.title}</option>{/each}
       </select>
     </div>
 

@@ -84,13 +84,19 @@ export interface Session {
 
 export type MissionSize = 'maly' | 'stredni' | 'velky' | 'milnik';
 
+/** Zvláštní milníky, na které navazuje les a úrovně */
+export type MissionTag = 'odevzdani' | 'meta-ads';
+
 export interface Mission {
   id?: number;
   title: string;
   /** Termín YYYY-MM-DD (volitelný) */
   due?: string;
+  /** Upřesnění termínu nebo poznámka („pracovně, neověřeno“) */
+  note?: string;
   size: MissionSize;
   chapterKey?: string;
+  tag?: MissionTag;
   done: boolean;
   doneAt?: number;
   createdAt: number;

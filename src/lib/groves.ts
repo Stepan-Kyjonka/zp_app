@@ -34,6 +34,12 @@ export function shortName(key: string, title: string): string {
   return n ? `Kap. ${n}` : title;
 }
 
+/** Kapitoly v pořadí Úvod, Kap. 1…, Závěr (pro výběry v appce) */
+export function chapterOptions(targets: ChapterTarget[]): { key: string; name: string; title: string }[] {
+  const order = (k: string) => (k === 'uvod' ? 0 : k === 'zaver' ? 99 : Number(k.slice(1)) || 50);
+  return [...targets].sort((a, b) => order(a.key) - order(b.key)).map((t) => ({ key: t.key, name: shortName(t.key, t.title), title: t.title }));
+}
+
 export function groveRows(snap: Snapshot | undefined, targets: ChapterTarget[], cal: Calibration): GroveRow[] {
   if (!snap) return [];
   const byKey = new Map(targets.map((t) => [t.key, t]));

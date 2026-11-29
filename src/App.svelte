@@ -22,8 +22,13 @@
   import { kindLabel, openFocus, timer } from './lib/session/timer.svelte';
   import { clockText, remainingMs } from './lib/session/timer';
   import { shortName } from './lib/groves';
+  import MiseView from './views/MiseView.svelte';
+  import { allMissions, ensureDefaultMissions, isSubmitted } from './lib/missions/store';
 
-  onMount(() => void restoreWatch());
+  onMount(() => {
+    void restoreWatch();
+    void ensureDefaultMissions();
+  });
 
   // Klávesa F = režim soustředění (mimo psaní do políček)
   function onKey(e: KeyboardEvent) {
@@ -60,7 +65,7 @@
     Math.min(1, cappedPages(rows) / sc.target),
   );
 
-  let lvl = $derived(levelFor($xpTotal ?? 0));
+  let lvl = $derived(levelFor($xpTotal ?? 0, isSubmitted($allMissions ?? [])));
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -98,6 +103,8 @@
   <main class:home={router.route === 'les'}>
     {#if router.route === 'les'}
       <LesView />
+    {:else if router.route === 'mise'}
+      <MiseView />
     {:else if router.route === 'sezeni'}
       <SezeniView />
     {:else if router.route === 'nastaveni'}
