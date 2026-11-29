@@ -17,8 +17,26 @@
   import DropZone from './lib/ui/DropZone.svelte';
   import { restoreWatch } from './lib/watch.svelte';
   import { onMount } from 'svelte';
+  import SezeniView from './views/SezeniView.svelte';
+  import FocusMode from './lib/session/FocusMode.svelte';
+  import { kindLabel, openFocus, timer } from './lib/session/timer.svelte';
+  import { clockText, remainingMs } from './lib/session/timer';
+  import { shortName } from './lib/groves';
 
   onMount(() => void restoreWatch());
+
+  // Klávesa F = režim soustředění (mimo psaní do políček)
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'f' && e.key !== 'F') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || timer.focusMode) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    openFocus();
+  }
+  const focusChapter = $derived.by(() => {
+    const c = ($chapterTargets ?? []).find((x) => x.key === timer.s.chapterKey);
+    return c ? shortName(c.key, c.title) : '';
+  });
 
   // Promítnout režim (světlý/tmavý, úsporný) při každé změně nastavení nebo času
   $effect(() => {
@@ -45,8 +63,11 @@
   let lvl = $derived(levelFor($xpTotal ?? 0));
 </script>
 
+<svelte:window onkeydown={onKey} />
+
 <Forest {groves} progress={forestProgress} />
 <DropZone />
+{#if timer.focusMode}<FocusMode chapterName={focusChapter} />{/if}
 
 <div class="shell">
   <header>
@@ -61,6 +82,13 @@
         {/each}
       </div>
     </nav>
+    {#if timer.s.phase !== 'idle' && router.route !== 'sezeni'}
+      <a class="glass pill" href="#/sezeni" aria-label="Běžící časovač">
+        <span class="pdot" class:brk={timer.s.phase === 'break'} class:paused={timer.s.pausedAt !== undefined}></span>
+        <b>{clockText(remainingMs(timer.s, timer.now))}</b>
+        <span class="small muted">{timer.s.phase === 'break' ? 'Pauza' : kindLabel(timer.s.kind)}</span>
+      </a>
+    {/if}
     <div class="glass level" title="Další úroveň: {lvl.next?.name ?? '—'}">
       <span class="pixel">{lvl.level.name}</span>
       <span class="small muted">{fmt.format($xpTotal ?? 0)} XP</span>
@@ -70,6 +98,8 @@
   <main class:home={router.route === 'les'}>
     {#if router.route === 'les'}
       <LesView />
+    {:else if router.route === 'sezeni'}
+      <SezeniView />
     {:else if router.route === 'nastaveni'}
       <NastaveniView />
     {:else}
@@ -129,6 +159,25 @@
     gap: 8px;
     align-items: baseline;
   }
+  .pill {
+    padding: 6px 14px;
+    border-radius: 999px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--ink-1);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+  }
+  .pdot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--st-good);
+  }
+  .pdot.brk { background: var(--cat-korektura); }
+  .pdot.paused { background: var(--st-warn); }
   main {
     margin-top: 18px;
   }

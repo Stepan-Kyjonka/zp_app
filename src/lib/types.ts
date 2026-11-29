@@ -58,18 +58,28 @@ export interface Snapshot {
   stats: DocStats;
 }
 
+/**
+ * Sezení = souvislé posezení nad prací (jeden nebo víc bloků).
+ * Po přestávce delší než 2 h nebo přes půlnoc začíná nové.
+ */
 export interface Session {
   id?: number;
   startedAt: number;
+  /** Konec posledního bloku */
   endedAt?: number;
+  /** Převažující druh práce (podle něj se zasadí strom) */
   kind: WorkKind;
-  /** Klíč kapitoly, na které se pracovalo (volitelné) */
+  /** Minuty podle druhu práce */
+  kindMinutes: Partial<Record<WorkKind, number>>;
+  /** Klíč kapitoly, na které se pracovalo naposledy (volitelné) */
   chapterKey?: string;
   /** Odpracované minuty soustředění (bez pauz) */
   focusMinutes: number;
-  /** Dokončené bloky */
+  /** Dokončené bloky (celé, ne předčasně ukončené) */
   blocks: number;
   blockLength: number;
+  /** Doplněno ručně (zapomenutý časovač) */
+  manual?: boolean;
 }
 
 export type MissionSize = 'maly' | 'stredni' | 'velky' | 'milnik';
