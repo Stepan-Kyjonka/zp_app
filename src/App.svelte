@@ -14,9 +14,10 @@
   import { unlockedKinds } from './lib/forest/plant';
   import LesView from './views/LesView.svelte';
   import NastaveniView from './views/NastaveniView.svelte';
-  import Placeholder from './views/Placeholder.svelte';
+  import PrehledView from './views/PrehledView.svelte';
   import DropZone from './lib/ui/DropZone.svelte';
   import { restoreWatch } from './lib/watch.svelte';
+  import { ensurePersistent } from './lib/storage.svelte';
   import { onMount } from 'svelte';
   import SezeniView from './views/SezeniView.svelte';
   import FocusMode from './lib/session/FocusMode.svelte';
@@ -30,6 +31,7 @@
   onMount(() => {
     void restoreWatch();
     void ensureDefaultMissions();
+    void ensurePersistent();
   });
 
   // Klávesa F = režim soustředění (mimo psaní do políček)
@@ -148,10 +150,10 @@
       <SezeniView />
     {:else if router.route === 'ai'}
       <AiView />
-    {:else if router.route === 'nastaveni'}
-      <NastaveniView />
+    {:else if router.route === 'prehled'}
+      <PrehledView />
     {:else}
-      <Placeholder route={router.route} />
+      <NastaveniView />
     {/if}
   </main>
 </div>

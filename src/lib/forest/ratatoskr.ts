@@ -28,7 +28,15 @@ export interface MessageInput {
   todayMinutes: number;
   totalMinutes: number;
   animals: Animal[];
+  /** Je co zálohovat (aspoň jedno sezení nebo verze dokumentu) */
+  hasData?: boolean;
+  /** Dny od poslední zálohy (undefined = nikdy) */
+  backupDays?: number;
+  /** Prohlížeč úložiště neoznačil jako trvalé */
+  storageAtRisk?: boolean;
 }
+
+export const BACKUP_DAYS = 7;
 
 /** Drobné tipy – střídají se po dnech */
 export const TIPS: string[] = [
@@ -80,6 +88,16 @@ export function messages(i: MessageInput): Message[] {
   const ready = i.rows.find((r) => !r.done && r.min > 0 && r.pages >= r.min && !r.over);
   if (ready) out.push({ id: `ready-${ready.key}`, text: `${ready.name} je v rozsahu. Až bude hotová, zaškrtni ji v hájích: +300 XP.` });
 
+  // Záloha: data jsou jen v prohlížeči
+  if (i.hasData && (i.backupDays === undefined || i.backupDays >= BACKUP_DAYS)) {
+    const when = i.backupDays === undefined ? 'Ještě nemáš žádnou zálohu.' : `Poslední záloha je ${i.backupDays} dní stará.`;
+    out.push({
+      id: 'backup',
+      text: `${when} Les žije jen v tomhle prohlížeči${i.storageAtRisk ? ', který ho může při nedostatku místa smazat' : ''}. Stáhni zálohu v Nastavení.`,
+      link: '#/nastaveni',
+    });
+  }
+
   // Dnešek
   out.push(
     i.todayMinutes > 0
@@ -90,11 +108,11 @@ export function messages(i: MessageInput): Message[] {
   // Další zvíře na dosah (podle hodin)
   const h = i.totalMinutes;
   const nextAnimal = !i.animals.find((a) => a.id === 'liska')?.on
-    ? { name: 'liška', at: 600 }
+    ? { name: 'liška', verb: 'přijde', at: 600 }
     : !i.animals.find((a) => a.id === 'svetlusky')?.on
-      ? { name: 'světlušky', at: 1500 }
+      ? { name: 'světlušky', verb: 'přiletí', at: 1500 }
       : null;
-  if (nextAnimal) out.push({ id: 'animal', text: `Do lesa přijde ${nextAnimal.name} za ${durationText(Math.max(1, nextAnimal.at - h))} práce.` });
+  if (nextAnimal) out.push({ id: 'animal', text: `Do lesa ${nextAnimal.verb} ${nextAnimal.name} za ${durationText(Math.max(1, nextAnimal.at - h))} práce.` });
 
   // Tip dne
   const day = Math.floor(i.now.getTime() / 86_400_000);

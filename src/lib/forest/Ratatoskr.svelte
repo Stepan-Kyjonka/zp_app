@@ -6,6 +6,7 @@
   import { chime } from '../session/sound';
   import { clock, currentPhase, ui } from '../settings.svelte';
   import { messages, type Message } from './ratatoskr';
+  import { backupAge, storage } from '../storage.svelte';
   import { drawSprite, SPRITES } from './sprites';
 
   const SEEN_KEY = 'ygg.animalsSeen';
@@ -29,6 +30,9 @@
       todayMinutes,
       totalMinutes: overview.roots.minutes,
       animals: overview.animals,
+      hasData: storage.loaded && (overview.hasDoc || overview.sessions.length > 0),
+      backupDays: backupAge(storage.lastBackup, clock.now),
+      storageAtRisk: storage.persisted === false,
     }),
   ]);
   const msg = $derived(list[Math.min(idx, list.length - 1)]);

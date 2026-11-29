@@ -1,6 +1,5 @@
 <script lang="ts">
   /** Kontext pro Clauda (Markdown) a záloha / obnova všech dat (JSON). */
-  import { liveQuery } from 'dexie';
   import { aiLogs } from '../ai/store';
   import { backupFileName, BACKUP_MAX_BYTES, downloadText, exportBackup, parseBackup, restoreBackup, summarize } from '../backup';
   import { buildContext } from '../context';
@@ -9,8 +8,7 @@
   import { clock } from '../settings.svelte';
   import { DEFAULT_SCOPE, latestSnapshot, scope } from '../thesis';
 
-  const LAST_BACKUP = 'lastBackupAt';
-  const lastBackup = liveQuery(async () => (await db.kv.get(LAST_BACKUP))?.value as number | undefined);
+  import { backupAge, LAST_BACKUP, storage } from '../storage.svelte';
 
   const md = $derived.by(() => {
     const snap = $latestSnapshot;
@@ -108,7 +106,8 @@
     }
   }
 
-  const daysSince = $derived($lastBackup ? Math.floor((clock.now.getTime() - $lastBackup) / 86_400_000) : undefined);
+  const daysSince = $derived(backupAge(storage.lastBackup, clock.now));
+  const mb = (b?: number) => (b === undefined ? '?' : (b / 1_048_576).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }));
 </script>
 
 <h2>Kontext pro Clauda</h2>
@@ -142,6 +141,14 @@
   </label>
 </div>
 {#if bMsg}<p class="small" role="status">{bMsg}</p>{/if}
+<p class="small muted">
+  {#if storage.persisted === true}
+    Úložiště je trvalé: prohlížeč data sám nesmaže. Zálohu stejně občas stáhni (přeinstalace, nový počítač).
+  {:else if storage.persisted === false}
+    Úložiště není trvalé: při nedostatku místa ho prohlížeč může smazat. Nainstaluj Yggdrasil jako appku (ikona Nainstalovat v adresním řádku), tím ho Chrome a Edge obvykle udělají trvalým, a zálohuj aspoň jednou týdně.
+  {/if}
+  {#if storage.usage !== undefined}Appka zabírá {mb(storage.usage)} MB.{/if}
+</p>
 
 <style>
   h2 { font-size: 1rem; margin: 16px 0 8px; }

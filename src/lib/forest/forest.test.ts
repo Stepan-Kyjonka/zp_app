@@ -96,4 +96,15 @@ describe('Ratatoskr', () => {
     expect(text).toContain('Kap. 2 je v rozsahu');
     expect(text).toContain('liška');
   });
+
+  it('připomene zálohu jen s daty a po týdnu', () => {
+    const ids = (o: Partial<typeof base> & { hasData?: boolean; backupDays?: number; storageAtRisk?: boolean }) => messages({ ...base, ...o }).map((x) => x.id);
+    expect(ids({ hasData: false })).not.toContain('backup');
+    expect(ids({ hasData: true, backupDays: 3 })).not.toContain('backup');
+    expect(ids({ hasData: true, backupDays: 8 })).toContain('backup');
+    const never = messages({ ...base, hasData: true, storageAtRisk: true }).find((x) => x.id === 'backup')!;
+    expect(never.text).toContain('Ještě nemáš žádnou zálohu');
+    expect(never.text).toContain('může při nedostatku místa smazat');
+    expect(never.link).toBe('#/nastaveni');
+  });
 });

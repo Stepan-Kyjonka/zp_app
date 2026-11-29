@@ -8,6 +8,7 @@
  */
 import { db, kvGet, kvSet } from './db';
 import { ingestFile } from './thesis';
+import { ensurePersistent } from './storage.svelte';
 
 /** Minimální typy – showOpenFilePicker a oprávnění nejsou ve standardním lib.dom */
 interface PermissionedHandle extends FileSystemFileHandle {
@@ -89,6 +90,8 @@ export async function pickFile(): Promise<void> {
     watch.permission = 'granted';
     watch.error = '';
     start();
+    // Data teď stojí za to uchovat: znovu požádat o trvalé úložiště
+    void ensurePersistent();
   } catch (e) {
     if (!(e instanceof DOMException && e.name === 'AbortError')) watch.error = 'Soubor se nepodařilo otevřít.';
   }
