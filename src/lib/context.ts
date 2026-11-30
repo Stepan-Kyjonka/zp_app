@@ -7,7 +7,7 @@ import type { GroveRow } from './groves';
 import { daysLeft, dueText, parseDay, rhythm, sortOpen } from './missions/logic';
 import type { Forecast, OverallProgress, Roots } from './progress';
 import type { ScopeTarget } from './thesis';
-import { WORK_KINDS, type AiLog, type DocStats, type Mission, type SectionStats, type Session } from './types';
+import { WORK_KINDS, type AiLog, type DocStats, type Idea, type Mission, type SectionStats, type Session } from './types';
 
 export interface ContextInput {
   now: Date;
@@ -26,7 +26,13 @@ export interface ContextInput {
   level: string;
   xp: number;
   roots: Roots;
+  /** Otevřené nápady ze schránky (volitelné) */
+  ideas?: Idea[];
 }
+
+/** Kolik nápadů nejvýš do kontextu (ať souhrn zůstane krátký) */
+export const CONTEXT_IDEAS_MAX = 12;
+const short = (s: string, max = 200) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
 const DAY = 86_400_000;
 const n1 = (x: number) => x.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
@@ -110,6 +116,14 @@ export function buildContext(i: ContextInput): string {
     out.push('- Žádné otevřené úkoly. Navrhni mi prosím další krok podle stavu kapitol.');
   }
   out.push('');
+
+  // ===== Nápady ve schránce =====
+  const ideas = (i.ideas ?? []).filter((x) => !x.done).sort((a, b) => b.at - a.at).slice(0, CONTEXT_IDEAS_MAX);
+  if (ideas.length) {
+    out.push('## Nápady ve schránce (zatím nezpracované)', '');
+    for (const x of ideas) out.push(`- ${chapterName(x.chapterKey) ? `${chapterName(x.chapterKey)}: ` : ''}${cell(short(x.text))}`);
+    out.push('');
+  }
 
   // ===== Harmonogram =====
   const ms = sortOpen(i.missions.filter((m) => m.size === 'milnik'));

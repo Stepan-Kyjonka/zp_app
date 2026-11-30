@@ -3,6 +3,7 @@
   import { liveQuery } from 'dexie';
   import { db } from '../lib/db';
   import AiQuickLog from '../lib/ai/AiQuickLog.svelte';
+  import DeclarationCard from '../lib/ai/DeclarationCard.svelte';
   import { aiState, saveAiOverrides } from '../lib/ai/config.svelte';
   import { compare, estimateLog, logTokens, subscriptionFor, sumEstimates, type GridChoice, type ToolId } from '../lib/ai/estimate';
   import { minutesText, num, qty, span } from '../lib/ai/format';
@@ -215,6 +216,10 @@
     {/if}
   </article>
 
+  <article class="glass c-decl" aria-labelledby="d-title">
+    <DeclarationCard {logs} />
+  </article>
+
   <article class="glass c-list" aria-labelledby="l-title">
     <div class="label" id="l-title">Záznamy</div>
     {#if logs.length}
@@ -275,7 +280,7 @@
   .grid > article { min-width: 0; }
   .c-log { grid-column: span 7; }
   .c-own { grid-column: span 5; }
-  .c-sum, .c-list { grid-column: span 12; }
+  .c-sum, .c-list, .c-decl { grid-column: span 12; }
   .c-src { grid-column: span 12; }
   @media (max-width: 900px) {
     .c-log, .c-own { grid-column: span 12; }

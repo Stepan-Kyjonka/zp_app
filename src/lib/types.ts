@@ -145,6 +145,22 @@ export interface ChapterTarget {
   custom?: boolean;
 }
 
+export type IdeaSource = 'gemini' | 'claude' | 'vlastni';
+
+/** Nápad ze schránky (z Gemini, Clauda nebo vlastní), volitelně ke kapitole. */
+export interface Idea {
+  id?: number;
+  at: number;
+  text: string;
+  source: IdeaSource;
+  chapterKey?: string;
+  /** Zpracováno (použito v textu nebo zahozeno) */
+  done?: boolean;
+  doneAt?: number;
+  /** Úkol, který z nápadu vznikl */
+  missionId?: number;
+}
+
 export interface KV {
   key: string;
   value: unknown;

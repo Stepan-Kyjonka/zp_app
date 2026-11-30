@@ -28,6 +28,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   ukol: 'Úkoly',
   milnik: 'Milníky',
   ai: 'Záznamy AI',
+  vyzva: 'Výzvy',
+  odznak: 'Odznaky',
 };
 
 /** Denní XP z dokumentu podle změn od začátku dne */

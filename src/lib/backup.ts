@@ -11,7 +11,7 @@ export const BACKUP_FORMAT = 1;
 /** Větší soubor by nebyla rozumná záloha (ochrana před omylem vybraným souborem) */
 export const BACKUP_MAX_BYTES = 50 * 1024 * 1024;
 
-const TABLES = ['snapshots', 'sessions', 'missions', 'aiLogs', 'xp', 'chapters', 'kv'] as const;
+const TABLES = ['snapshots', 'sessions', 'missions', 'aiLogs', 'xp', 'chapters', 'kv', 'ideas'] as const;
 type TableName = (typeof TABLES)[number];
 
 export interface Backup {
@@ -79,6 +79,7 @@ const CHECKS: Record<TableName, (r: Record<string, unknown>) => boolean> = {
   xp: (r) => isNum(r.at) && isNum(r.amount) && isStr(r.source),
   chapters: (r) => isStr(r.key) && isNum(r.min) && isNum(r.max),
   kv: (r) => isStr(r.key) && isJsonSafe(r.value),
+  ideas: (r) => isNum(r.at) && isStr(r.text) && isStr(r.source),
 };
 
 /** Zkontroluje soubor zálohy. Vyhodí srozumitelnou chybu, když něco nesedí. */

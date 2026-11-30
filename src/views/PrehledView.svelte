@@ -18,7 +18,8 @@
   import { fmt, plural } from '../lib/time';
   import { WORK_KINDS, type Snapshot, type WorkKind } from '../lib/types';
   import ForecastCard from '../lib/ui/ForecastCard.svelte';
-  import { addWeeks, axisMaxHours, hoursText, weekStartOf, weekSummary, type DayRow } from '../lib/weekly';
+  import BadgeCard from '../lib/badges/BadgeCard.svelte';
+  import { addWeeks, axisMaxHours, hoursText, weeksTrend, weekStartOf, weekSummary, type DayRow } from '../lib/weekly';
 
   let offset = $state(0);
   const thisWeek = $derived(weekStartOf(clock.now));
@@ -76,6 +77,20 @@
     const r = Math.round(Math.abs(n) * 10 ** digits) / 10 ** digits;
     return r === 0 ? '0' : (n > 0 ? '+' : '−') + fmt.format(r);
   };
+
+  // ===== Trend: posledních 12 týdnů (končí tímto týdnem), klik = přepnout týden =====
+  const TREND_WEEKS = 12;
+  const trend = $derived(weeksTrend(overview.sessions, thisWeek, TREND_WEEKS));
+  const tAxis = $derived(axisMaxHours(Math.max(...trend.map((t) => t.minutes))));
+  const tTicks = $derived(Array.from({ length: tAxis.max / tAxis.step + 1 }, (_, i) => i * tAxis.step));
+  const worked = $derived(trend.filter((t) => t.minutes > 0));
+  const avgMin = $derived(worked.length ? worked.reduce((a, t) => a + t.minutes, 0) / worked.length : 0);
+  let tHover = $state<number | null>(null);
+  const tHovered = $derived(tHover === null ? undefined : trend[tHover]);
+  const weekRange = (d: Date) => `${dShort.format(d)}–${dShort.format(addWeeks(d, 1).getTime() - 86_400_000)}`;
+  const trendLabel = (t: (typeof trend)[number]) =>
+    `Týden ${weekRange(t.start)}: ${t.minutes ? hoursText(t.minutes) : 'bez práce'}, ${t.workDays} ${plural(t.workDays, 'pracovní den', 'pracovní dny', 'pracovních dní')}`;
+  const pickWeek = (i: number) => (offset = i - (TREND_WEEKS - 1));
 
   // ===== AI za týden =====
   const weekLogs = $derived(($aiLogs ?? []).filter((l) => l.at >= start.getTime() && l.at < end.getTime()));
@@ -219,6 +234,56 @@
     {/if}
   </article>
 
+  <article class="glass c-trend" aria-labelledby="t-title">
+    <div class="label" id="t-title">Hodiny po týdnech · posledních {TREND_WEEKS} týdnů</div>
+    <div class="chart tchart" role="group" aria-label="Odpracované hodiny po týdnech, kliknutím zobrazíš týden">
+      <div class="yaxis" aria-hidden="true">
+        {#each tTicks as t (t)}<span style:bottom="{(t / tAxis.max) * 100}%">{t} h</span>{/each}
+      </div>
+      <div class="plot" style:grid-template-columns="repeat({TREND_WEEKS}, 1fr)">
+        {#each tTicks as t (t)}<div class="gl" style:bottom="{(t / tAxis.max) * 100}%" aria-hidden="true"></div>{/each}
+        {#if avgMin}
+          <div class="avg" style:bottom="{(avgMin / 60 / tAxis.max) * 100}%" aria-hidden="true"><span>průměr {hoursText(avgMin)}</span></div>
+        {/if}
+        {#each trend as t, i (t.start.getTime())}
+          <button
+            class="col"
+            class:sel={t.start.getTime() === start.getTime()}
+            aria-label={trendLabel(t)}
+            aria-pressed={t.start.getTime() === start.getTime()}
+            onclick={() => pickWeek(i)}
+            onpointerenter={() => (tHover = i)}
+            onpointerleave={() => (tHover = null)}
+            onfocus={() => (tHover = i)}
+            onblur={() => (tHover = null)}
+          >
+            <span class="stack" style:height="{(t.minutes / 60 / tAxis.max) * 100}%">{#if t.minutes}<i class="cap"></i>{/if}</span>
+            <span class="x">{i % 2 === (TREND_WEEKS - 1) % 2 ? dShort.format(t.start) : ''}</span>
+          </button>
+        {/each}
+        {#if tHovered}
+          <div class="tip glass" role="status" style:left="{((tHover! + 0.5) / TREND_WEEKS) * 100}%">
+            <b>{tHovered.minutes ? hoursText(tHovered.minutes) : 'Bez práce'}</b>
+            <span class="muted">týden {weekRange(tHovered.start)}</span>
+            <span class="trow">{tHovered.workDays} {plural(tHovered.workDays, 'pracovní den', 'pracovní dny', 'pracovních dní')}</span>
+          </div>
+        {/if}
+      </div>
+    </div>
+    <p class="small muted">Klikni na sloupec a přehled se přepne na ten týden. Vynechaný týden je jen mezera, nic se nebere.</p>
+    <details class="table">
+      <summary class="small">Tabulka</summary>
+      <table class="small">
+        <thead><tr><th scope="col">Týden</th><th scope="col">Hodiny</th><th scope="col">Pracovní dny</th></tr></thead>
+        <tbody>
+          {#each trend as t (t.start.getTime())}
+            <tr><th scope="row">{weekRange(t.start)}</th><td>{t.minutes ? hoursText(t.minutes) : '–'}</td><td>{t.workDays}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </details>
+  </article>
+
   <article class="glass c-chapters" aria-labelledby="ch-title">
     <div class="label" id="ch-title">Kapitoly za týden</div>
     {#if chapters.length}
@@ -271,6 +336,10 @@
   <article class="glass c-forecast" aria-labelledby="f-title">
     <ForecastCard />
   </article>
+
+  <article class="glass c-badges" aria-labelledby="b-title">
+    <BadgeCard />
+  </article>
 </div>
 
 <style>
@@ -279,6 +348,13 @@
   .c-chart { grid-column: span 8 !important; }
   .c-kinds { grid-column: span 4 !important; }
   .c-chapters, .c-ai { grid-column: span 6 !important; }
+  .tchart { height: 170px; }
+  .tchart .stack { width: min(22px, 64%); }
+  .tchart .stack i { flex-grow: 1; background: var(--moss-500); }
+  .tchart .col.sel .stack i { background: var(--ink-1); }
+  .tchart .col { cursor: pointer; }
+  .avg { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink-3); pointer-events: none; }
+  .avg span { position: absolute; right: 0; bottom: 2px; font-size: 0.68rem; color: var(--ink-3); }
   .c-forest, .c-forecast { grid-column: span 6 !important; }
   @media (max-width: 900px) {
     .c-chart, .c-kinds, .c-chapters, .c-ai, .c-forest, .c-forecast { grid-column: span 12 !important; }

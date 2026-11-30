@@ -39,8 +39,11 @@ const data = $state<{
   windowSnaps: Snapshot[];
   xp: XpEvent[];
   xpLoaded: boolean;
+  /** Které dotazy už jednou odpověděly (snapshot, cíle, mise, sezení) */
+  loaded: Record<'snap' | 'targets' | 'missions' | 'sessions' | 'cal', boolean>;
 }>({
   xpLoaded: false,
+  loaded: { snap: false, targets: false, missions: false, sessions: false, cal: false },
   targets: [],
   cal: { charsPerPage: DEFAULT_CHARS_PER_PAGE },
   scope: DEFAULT_SCOPE,
@@ -51,12 +54,27 @@ const data = $state<{
 });
 
 if (typeof indexedDB !== 'undefined') {
-  latestSnapshot.subscribe((v) => (data.snap = v));
-  chapterTargets.subscribe((v) => (data.targets = v ?? []));
-  calibration.subscribe((v) => (data.cal = v ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE }));
+  latestSnapshot.subscribe((v) => {
+    data.snap = v;
+    data.loaded.snap = true;
+  });
+  chapterTargets.subscribe((v) => {
+    data.targets = v ?? [];
+    data.loaded.targets = true;
+  });
+  calibration.subscribe((v) => {
+    data.cal = v ?? { charsPerPage: DEFAULT_CHARS_PER_PAGE };
+    data.loaded.cal = true;
+  });
   scope.subscribe((v) => (data.scope = v ?? DEFAULT_SCOPE));
-  allMissions.subscribe((v) => (data.missions = v ?? []));
-  allSessions.subscribe((v) => (data.sessions = v ?? []));
+  allMissions.subscribe((v) => {
+    data.missions = v ?? [];
+    data.loaded.missions = true;
+  });
+  allSessions.subscribe((v) => {
+    data.sessions = v ?? [];
+    data.loaded.sessions = true;
+  });
   windowSnapshots.subscribe((v) => (data.windowSnaps = v ?? []));
   xpEvents.subscribe((v) => {
     data.xp = v ?? [];
@@ -79,6 +97,9 @@ class Overview {
   /** Kořeny: hodiny a dny soustředěné práce (ze sezení) */
   roots = $derived(roots(data.sessions));
   hasDoc = $derived(!!data.snap);
+  /** Slova v těle a položky literatury podle poslední verze */
+  words = $derived(data.snap?.stats.body.words ?? 0);
+  references = $derived(data.snap?.stats.references ?? 0);
   sessions = $derived(data.sessions);
   calibrated = $derived(!!data.cal.calibratedAt);
   missions = $derived(data.missions);
@@ -98,6 +119,8 @@ class Overview {
   );
   /** XP už jsou načtená z databáze (aby start nevypadal jako postup o úroveň) */
   ready = $derived(data.xpLoaded);
+  /** Načteno všechno, z čeho se počítají odznaky a výzvy (žádný falešný stav při startu) */
+  allLoaded = $derived(data.xpLoaded && Object.values(data.loaded).every(Boolean));
 
   forecast = $derived.by(() => {
     const now = clock.now;

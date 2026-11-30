@@ -40,10 +40,17 @@ V Chrome nebo Edge otevři adresu appky a v adresním řádku klikni na ikonu **
 |---|---|
 | **Les** | cesta k odevzdání, háje kapitol, prognóza, Ratatoskr s tipy a připomínkami |
 | **Sezení** | časovač, druh práce, kapitola, ruční doplnění času |
-| **Mise** | milníky harmonogramu a úkoly, rytmus (skluz / předstih) |
-| **AI** | rychlý záznam, odhad tokenů, ceny, energie, CO₂ a vody se zdroji |
-| **Přehled** | týden po týdnu: hodiny po dnech a druzích práce, nejlepší den, přírůstek stran po kapitolách, AI za týden, nové stromy |
+| **Mise** | výzvy dne a týdne, milníky harmonogramu a úkoly, rytmus (skluz / předstih), schránka nápadů |
+| **AI** | rychlý záznam, odhad tokenů, ceny, energie, CO₂ a vody se zdroji, podklad k deklaraci AI |
+| **Přehled** | týden po týdnu: hodiny po dnech a druzích práce, nejlepší den, přírůstek stran po kapitolách, AI za týden, nové stromy, hodiny po týdnech (12 týdnů), odznaky |
 | **Nastavení** | vzhled, rozsah a cíle kapitol, odhady AI, kontext pro Clauda, záloha a obnova |
+
+## Výzvy a odznaky
+
+- **Výzvy** (Mise): appka nabídne 3 na den a 3 na týden, vybereš si 1–2. Měřitelné (čas, bloky, upravené odstavce, strany kapitoly, literatura, splněný úkol) se splní samy, ostatní odškrtneš. Denní +30 XP, týdenní +100 XP. Nesplněná výzva nic nebere. Denní odemyká úroveň Klíček, týdenní Strom.
+- **Odznaky** (Přehled): 17 pixelových medailonů podle návrhu z Fáze 1, za každý +50 XP. Jednou získaný odznak zůstává.
+- **Schránka nápadů** (Mise): nápad z Gemini, od Clauda nebo vlastní, ke kapitole. Jde z něj udělat úkol. Otevřené nápady jdou i do kontextu pro Clauda. Za nápady se XP nedává.
+- **Podklad k deklaraci AI** (AI): čísla ze záznamů, seznam záznamů úrovně 3 a pracovní návrh textu přílohy. Návrh je potřeba porovnat s doporučeným zněním z čl. 4 odst. 3 MPR 4/2026.
 
 ## Zálohování
 

@@ -11,6 +11,7 @@
   import { backupAge, LAST_BACKUP, storage } from '../storage.svelte';
   import { importedHistories, importHistory, parseHistory, removeHistory, summarizeHistory, type HistoryRecord } from '../history';
   import { durationText } from '../session/timer';
+  import { allIdeas } from '../ideas/store';
 
   const md = $derived.by(() => {
     const snap = $latestSnapshot;
@@ -31,6 +32,7 @@
       level: overview.level.level.name,
       xp: overview.xp,
       roots: overview.roots,
+      ideas: $allIdeas ?? [],
     });
   });
 

@@ -9,7 +9,6 @@
   import { toGroveStates } from './lib/groves';
   import { chapterTargets } from './lib/thesis';
   import { overview } from './lib/overview.svelte';
-  import { chime } from './lib/session/sound';
   import { untrack } from 'svelte';
   import { unlockedKinds } from './lib/forest/plant';
   import LesView from './views/LesView.svelte';
@@ -27,6 +26,13 @@
   import MiseView from './views/MiseView.svelte';
   import AiView from './views/AiView.svelte';
   import { ensureDefaultMissions } from './lib/missions/store';
+  import { syncChallenges } from './lib/challenges/store';
+  import { byId as challengeById, CHALLENGE_XP } from './lib/challenges/logic';
+  import { celebrate, dismissToast, toasts } from './lib/ui/toast.svelte';
+  import { badges } from './lib/badges/state.svelte';
+  import { syncBadgeXp } from './lib/badges/store';
+  import { badgeById, BADGE_XP } from './lib/badges/logic';
+  import BadgeIcon from './lib/badges/BadgeIcon.svelte';
 
   onMount(() => {
     void restoreWatch();
@@ -84,7 +90,6 @@
 
   // Nová úroveň: oslava jen při postupu (pokles XP po smazání nic nehlásí)
   const LEVEL_KEY = 'ygg.levelSeen';
-  let levelUp = $state<{ name: string; unlocks: string } | null>(null);
   $effect(() => {
     if (!overview.ready) return;
     const name = lvl.level.name;
@@ -92,12 +97,34 @@
     const seen = Number(localStorage.getItem(LEVEL_KEY) ?? -1);
     if (idx > seen) {
       localStorage.setItem(LEVEL_KEY, String(idx));
-      if (seen >= 0) {
-        levelUp = { name, unlocks: lvl.level.unlocks };
-        if (untrack(() => ui.sound)) chime('milestone');
-      }
+      if (seen >= 0) untrack(() => celebrate({ title: `Nová úroveň: ${name}`, detail: `Odemyká: ${lvl.level.unlocks}` }));
     }
   });
+
+  // Výzvy s měřitelným cílem se splní samy, jakmile přibude čas, text nebo splněná mise
+  $effect(() => {
+    if (!overview.ready) return;
+    void [overview.sessions, overview.missions, overview.xp];
+    void syncChallenges().then((list) => {
+      for (const c of list) celebrate({ title: 'Výzva splněna', detail: `${challengeById.get(c.id)?.title} · +${CHALLENGE_XP[c.scope]} XP` });
+    });
+  });
+  // Nově splněné odznaky: +50 XP a oslava (víc najednou = jedna souhrnná)
+  $effect(() => {
+    if (!badges.ready) return;
+    const ids = [...badges.current];
+    void syncBadgeXp(ids).then((added) => {
+      if (added.length > 2) {
+        celebrate({ title: `${added.length} nových odznaků`, detail: `${added.map((id) => badgeById.get(id)?.name).join(', ')} · +${added.length * BADGE_XP} XP` });
+      } else {
+        for (const id of added) {
+          const b = badgeById.get(id)!;
+          celebrate({ title: `Odznak: ${b.name}`, detail: `${b.how} · +${BADGE_XP} XP`, badge: id });
+        }
+      }
+    });
+  });
+  const toast = $derived(toasts.list[0]);
 </script>
 
 <svelte:window onkeydown={onKey} />
@@ -133,12 +160,17 @@
     </a>
   </header>
 
-  {#if levelUp}
-    <div class="glass toast" role="status">
-      <span class="pixel big">Nová úroveň: {levelUp.name}</span>
-      <span class="small">Odemyká: {levelUp.unlocks}</span>
-      <button class="btn ghost small-btn" onclick={() => (levelUp = null)}>Super</button>
-    </div>
+  {#if toast}
+    {#key toast.id}
+      <div class="glass toast" role="status">
+        {#if toast.badge && badgeById.get(toast.badge)}
+          <BadgeIcon id={toast.badge} tier={badgeById.get(toast.badge)!.tier} earned size={64} />
+        {/if}
+        <span class="pixel big">{toast.title}</span>
+        {#if toast.detail}<span class="small">{toast.detail}</span>{/if}
+        <button class="btn ghost small-btn" onclick={dismissToast}>Super{toasts.list.length > 1 ? ` (${toasts.list.length - 1} další)` : ''}</button>
+      </div>
+    {/key}
   {/if}
 
   <main class:home={router.route === 'les'}>

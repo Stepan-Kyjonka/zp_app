@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DocStats, SectionStats, Session, Snapshot } from './types';
-import { addWeeks, axisMaxHours, docDelta, hoursText, weekStartOf, weekSummary } from './weekly';
+import { addWeeks, axisMaxHours, docDelta, hoursText, weeksTrend, weekStartOf, weekSummary } from './weekly';
 
 const cal = { charsPerPage: 1000 };
 const H = 3_600_000;
@@ -133,5 +133,18 @@ describe('formát', () => {
     expect(axisMaxHours(0)).toEqual({ max: 1, step: 1 });
     expect(axisMaxHours(310)).toEqual({ max: 6, step: 2 });
     expect(axisMaxHours(700)).toEqual({ max: 12, step: 4 });
+  });
+});
+
+describe('trend po týdnech', () => {
+  it('12 týdnů končících zadaným, minuty a pracovní dny', () => {
+    const sessions = [sess(at(0, 10), 50), sess(at(0, 18), 30), sess(at(2, 10), 10), sess(at(-7, 10), 120), sess(at(-200, 10), 60)];
+    const t = weeksTrend(sessions, new Date(2026, 11, 3), 12);
+    expect(t).toHaveLength(12);
+    expect(t[11].start).toEqual(MON);
+    expect(t[11]).toMatchObject({ minutes: 90, workDays: 1 });
+    expect(t[10]).toMatchObject({ minutes: 120, workDays: 1 });
+    expect(t.slice(0, 10).every((w) => w.minutes === 0)).toBe(true);
+    expect(t[0].start).toEqual(addWeeks(MON, -11));
   });
 });

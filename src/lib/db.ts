@@ -3,7 +3,7 @@
  * Nic z toho neodchází ze zařízení. Zálohu dělá export do JSON.
  */
 import Dexie, { type EntityTable } from 'dexie';
-import type { AiLog, ChapterTarget, KV, Mission, Session, Snapshot, XpEvent } from './types';
+import type { AiLog, ChapterTarget, Idea, KV, Mission, Session, Snapshot, XpEvent } from './types';
 
 export class YggdrasilDB extends Dexie {
   snapshots!: EntityTable<Snapshot, 'id'>;
@@ -14,6 +14,8 @@ export class YggdrasilDB extends Dexie {
   chapters!: EntityTable<ChapterTarget, 'key'>;
   /** Drobná nastavení a handle souboru (FileSystemFileHandle jde uložit do IndexedDB) */
   kv!: EntityTable<KV, 'key'>;
+  /** Schránka nápadů (Fáze 3) */
+  ideas!: EntityTable<Idea, 'id'>;
 
   constructor(name = 'yggdrasil') {
     super(name);
@@ -26,6 +28,8 @@ export class YggdrasilDB extends Dexie {
       chapters: 'key',
       kv: 'key',
     });
+    // Fáze 3: schránka nápadů (přidaná tabulka, stávající data zůstávají)
+    this.version(2).stores({ ideas: '++id, at, chapterKey, done' });
   }
 }
 

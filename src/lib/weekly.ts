@@ -81,7 +81,7 @@ function emptyKinds(): Record<WorkKind, number> {
 }
 
 /** Minuty sezení po druzích; zbytek bez druhu připadne převažujícímu druhu. */
-function kindSplit(s: Session): Partial<Record<WorkKind, number>> {
+export function kindSplit(s: Session): Partial<Record<WorkKind, number>> {
   const km = { ...(s.kindMinutes ?? {}) };
   const sum = Object.values(km).reduce((a, b) => a + (b ?? 0), 0);
   const rest = s.focusMinutes - sum;
@@ -167,3 +167,36 @@ export function axisMaxHours(maxMinutes: number): { max: number; step: number } 
   return { max: Math.ceil(h / step) * step, step };
 }
 
+
+export interface WeekPoint {
+  start: Date;
+  minutes: number;
+  workDays: number;
+}
+
+/**
+ * Trend po týdnech: `count` týdnů končících týdnem `last` (včetně).
+ * Pracovní den = aspoň 15 min, stejně jako v týdenním přehledu.
+ */
+export function weeksTrend(sessions: Session[], last: Date, count: number): WeekPoint[] {
+  const first = addWeeks(weekStartOf(last), -(count - 1));
+  const out: WeekPoint[] = Array.from({ length: count }, (_, i) => ({ start: addWeeks(first, i), minutes: 0, workDays: 0 }));
+  const idx = new Map(out.map((w, i) => [dayKey(w.start), i]));
+  const perDay = new Map<string, number>();
+  for (const s of sessions) {
+    if (s.focusMinutes <= 0) continue;
+    const t = new Date(sessionTime(s));
+    const i = idx.get(dayKey(weekStartOf(t)));
+    if (i === undefined) continue;
+    out[i].minutes += s.focusMinutes;
+    const dk = dayKey(t);
+    perDay.set(dk, (perDay.get(dk) ?? 0) + s.focusMinutes);
+  }
+  for (const [dk, m] of perDay) {
+    if (m < WORKDAY_MIN) continue;
+    const [y, mo, d] = dk.split('-').map(Number);
+    const i = idx.get(dayKey(weekStartOf(new Date(y, mo - 1, d))));
+    if (i !== undefined) out[i].workDays++;
+  }
+  return out;
+}

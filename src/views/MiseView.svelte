@@ -3,6 +3,8 @@
   import { chapterOptions } from '../lib/groves';
   import { MILESTONE_XP, rhythm, SIZE_LABEL, sortOpen, TASK_IDEAS, TASK_XP } from '../lib/missions/logic';
   import MissionRow from '../lib/missions/MissionRow.svelte';
+  import Challenges from '../lib/challenges/Challenges.svelte';
+  import IdeasCard from '../lib/ideas/IdeasCard.svelte';
   import { addMission, allMissions } from '../lib/missions/store';
   import { clock } from '../lib/settings.svelte';
   import { chapterTargets } from '../lib/thesis';
@@ -64,6 +66,13 @@
 </script>
 
 <div class="grid">
+  <article class="glass c-day" aria-labelledby="ch-den">
+    <Challenges scope="den" />
+  </article>
+  <article class="glass c-week" aria-labelledby="ch-tyden">
+    <Challenges scope="tyden" />
+  </article>
+
   <article class="glass c-plan" aria-labelledby="pl-title">
     <div class="top">
       <div class="label" id="pl-title">Harmonogram · {doneMs} z {milestones.length} milníků</div>
@@ -126,6 +135,10 @@
       </details>
     {/if}
   </article>
+
+  <article class="glass c-ideas" aria-labelledby="i-title">
+    <IdeasCard />
+  </article>
 </div>
 
 <style>
@@ -138,8 +151,10 @@
   .grid > article { min-width: 0; }
   .c-plan { grid-column: span 5; }
   .c-tasks { grid-column: span 7; }
+  .c-day, .c-week { grid-column: span 6; }
+  .c-ideas { grid-column: span 12; }
   @media (max-width: 900px) {
-    .c-plan, .c-tasks { grid-column: span 12; }
+    .c-plan, .c-tasks, .c-day, .c-week { grid-column: span 12; }
   }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .rhythm {
